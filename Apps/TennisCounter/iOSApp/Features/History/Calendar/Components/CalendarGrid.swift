@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CalendarGrid: View {
     let matches: [Match]
+    let workoutDays: Set<Date>
     let displayedMonth: Date
     @Binding var selectedDate: Date?
 
@@ -19,6 +20,7 @@ struct CalendarGrid: View {
                     DayCell(
                         date: date,
                         matches: matchesForDate(date),
+                        hasWorkout: workoutDays.contains(calendar.startOfDay(for: date)),
                         isSelected: selectedDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
                     ) {
                         selectedDate = date

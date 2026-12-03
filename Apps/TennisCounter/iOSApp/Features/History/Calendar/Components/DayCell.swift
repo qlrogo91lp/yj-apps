@@ -22,6 +22,7 @@ enum DayCellDots {
 struct DayCell: View {
     let date: Date
     let matches: [Match]
+    let hasWorkout: Bool
     let isSelected: Bool
     let onTap: () -> Void
 
@@ -44,6 +45,9 @@ struct DayCell: View {
                 .overlay(Circle().strokeBorder(isToday ? Color.brand : Color.clear, lineWidth: 1.5))
 
             HStack(spacing: 3) {
+                if matches.isEmpty, hasWorkout {
+                    Circle().fill(Color.brand).frame(width: 5, height: 5)
+                }
                 ForEach(Array(DayCellDots.dots(for: matches).enumerated()), id: \.offset) { _, dot in
                     Circle()
                         .fill(color(for: dot))

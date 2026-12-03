@@ -14,7 +14,15 @@ struct RecordsView: View {
     @State private var selected: WorkoutRecord?
 
     private var displayInputs: [RecordDisplayInput] {
-        records.map(RecordDisplayInput.init(record:))
+        records.map { RecordDisplayInput(record: $0) }
+    }
+
+    private var datedRecords: [WorkoutRecord] {
+        records.filter { !$0.isHealthLinkPending }
+    }
+
+    private var pendingLinks: [WorkoutRecord] {
+        records.filter { $0.isHealthLinkPending && ($0.memo != nil || !$0.bodyPartsRaw.isEmpty) }
     }
 
     var body: some View {
@@ -27,10 +35,14 @@ struct RecordsView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding()
+                if viewModel.mode == .calendar, !pendingLinks.isEmpty {
+                    Button("records_pending_health") { viewModel.mode = .list }
+                        .padding(.bottom, 8)
+                }
                 content
             }
             .background(HaruchiPalette.bg.ignoresSafeArea())
-            .refreshable { await sync.sync() }
+            .refreshable { await sync.sync(fullHistory: true) }
             .navigationTitle("tab_records")
             .toolbarBackground(HaruchiPalette.bg, for: .navigationBar)
             .confirmationDialog("records_delete_confirm",
@@ -44,10 +56,10 @@ struct RecordsView: View {
                 Text(pendingDelete?
                     .source == .manual ? LocalizedStringKey("records_delete_note_manual") : LocalizedStringKey("records_delete_note_health"))
             }
-            .onAppear { viewModel.rebuild(from: records) }
-            .onChange(of: displayInputs) { _, _ in viewModel.rebuild(from: records) }
-            .onChange(of: scenePhase) { _, phase in if phase == .active { viewModel.rebuild(from: records) } }
-            .recordDetailSheet(item: $selected) { viewModel.rebuild(from: records) }
+            .onAppear { viewModel.rebuild(from: datedRecords) }
+            .onChange(of: displayInputs) { _, _ in viewModel.rebuild(from: datedRecords) }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { viewModel.rebuild(from: datedRecords) } }
+            .recordDetailSheet(item: $selected) { viewModel.rebuild(from: datedRecords) }
         }
     }
 
@@ -55,14 +67,14 @@ struct RecordsView: View {
         if viewModel.mode == .calendar {
             RecordsCalendarView(month: viewModel.calendarMonth, selectedDay: viewModel.calendarState.selectedDay,
                                 canMoveNext: viewModel.canMoveNext,
-                                onPrevious: { viewModel.moveMonth(by: -1, from: records) },
-                                onNext: { viewModel.moveMonth(by: 1, from: records) },
+                                onPrevious: { viewModel.moveMonth(by: -1, from: datedRecords) },
+                                onNext: { viewModel.moveMonth(by: 1, from: datedRecords) },
                                 onSelectDay: { day in
-                                    if let record = viewModel.select(day: day, from: records) { selected = record }
+                                    if let record = viewModel.select(day: day, from: datedRecords) { selected = record }
                                 },
                                 onSelectRecord: { selected = $0 })
-                .refreshable { await sync.sync() }
-        } else if viewModel.sections.isEmpty {
+                .refreshable { await sync.sync(fullHistory: true) }
+        } else if viewModel.sections.isEmpty, pendingLinks.isEmpty {
             // ScrollView 로 감싸야 빈 상태에서도 당겨서 새로고침이 걸린다
             ScrollView {
                 ContentUnavailableView("records_empty_title",
@@ -73,6 +85,20 @@ struct RecordsView: View {
             }
         } else {
             List {
+                if !pendingLinks.isEmpty {
+                    Section("records_pending_health") {
+                        ForEach(pendingLinks) { record in
+                            Button { selected = record } label: {
+                                if let memo = record.memo {
+                                    Text(verbatim: memo).lineLimit(2)
+                                } else {
+                                    Text(record.bodyParts.map(\.title).joined(separator: ", "))
+                                }
+                            }
+                            .listRowBackground(HaruchiPalette.surface)
+                        }
+                    }
+                }
                 ForEach(viewModel.sections) { section in
                     Section {
                         ForEach(section.rows) { row in

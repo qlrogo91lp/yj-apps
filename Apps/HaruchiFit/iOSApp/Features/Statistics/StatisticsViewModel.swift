@@ -7,7 +7,7 @@ final class StatisticsViewModel: ObservableObject {
     @Published private(set) var dashboard: StatisticsDashboard
 
     init(calendar: Calendar = .current) {
-        dashboard = StatisticsBuilder.dashboard(from: [], aggregates: [], selectedYear: nil,
+        dashboard = StatisticsBuilder.dashboard(from: [], selectedYear: nil,
                                                 now: Date(), calendar: calendar)
     }
 
@@ -24,9 +24,6 @@ final class StatisticsViewModel: ObservableObject {
     }
 
     private func rebuild(from records: [WorkoutRecord], selectedYear: Int?, now: Date, calendar: Calendar) {
-        let eligible = records.filter { $0.startedAt <= now }
-        dashboard = StatisticsBuilder.dashboard(from: eligible.map(StatisticsRecordInput.init(record:)),
-                                                aggregates: GrassAggregator.fold(eligible, calendar: calendar),
-                                                selectedYear: selectedYear, now: now, calendar: calendar)
+        dashboard = StatisticsBuilder.dashboard(from: records, selectedYear: selectedYear, now: now, calendar: calendar)
     }
 }

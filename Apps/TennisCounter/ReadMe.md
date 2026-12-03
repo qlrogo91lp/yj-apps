@@ -27,9 +27,9 @@ HealthKit 운동 세션과 운동시간의 기준은 Watch가 소유한다.
 
 | 저장소 | 실제 용도·코드 |
 |---|---|
-| SwiftData | 경기·세트·운동 세션 기록. [iOS 진입점](iOSApp/iOSApp.swift)과 [저장 서비스](iOSApp/Services/MatchPersistenceService.swift) |
-| CloudKit | iOS의 `iCloud.com.yj.TennisCounter`. 컨테이너 생성 실패 시 로컬 저장으로 폴백 |
-| HealthKit | Watch가 저장한 테니스 운동과 심박·에너지 지표 |
+| SwiftData · 점수 | 기존 `default.store`에 경기·세트, 경기 ID·워크아웃 세션 ID, 경기 시작·종료·구간 시간을 저장한다. 이 저장소만 `iCloud.com.yj.TennisCounter`로 미러링한다. CloudKit 컨테이너를 열 수 없으면 같은 파일에 로컬로 저장한다. |
+| SwiftData · 건강 지표 | iPhone의 `Health/metrics.store`에 워크아웃 최종값·HealthKit UUID, 경기별 심박·에너지·운동 누적값, 사용자가 지운 운동 UUID를 저장한다. CloudKit을 끄고 폴더 전체를 기기 백업에서 제외한다. |
+| HealthKit | Watch가 테니스 운동을 저장한다. iPhone은 사용자가 허용한 테니스 운동·에너지·심박을 읽어 기록과 연결한다. 건강 앱 자체의 기기 간 동기화는 사용자의 건강 설정을 따른다. |
 | UserDefaults | 폰·워치 각각의 마지막 경기 옵션, iOS 온보딩 확인 여부 |
 | Watch의 UserDefaults 보관함 | 폰의 경기별 저장 ACK를 받을 때까지 [MatchSaveOutbox](WatchApp/Services/MatchSaveOutbox.swift)에 보관하고 재전송 |
 | App Group UserDefaults | Watch 앱→컴플리케이션의 운동 활성 상태. `group.com.yj.TennisCounter` |
@@ -37,15 +37,26 @@ HealthKit 운동 세션과 운동시간의 기준은 Watch가 소유한다.
 `UserDefaults`·SwiftData·HealthKit의 차이는 [루트 설정 안내](../../README.md#userdefaults와-프라이버시-매니페스트)를 본다.
 폰↔워치 설정 동기화는 메시지로 처리하며, App Group이 두 기기의 저장소를 공유하는 것은 아니다.
 
+### 업데이트와 재설치
+
+구버전은 `Match`·`SetRecord`·`WorkoutSessionRecord`를 한 저장소에 미러링했다. 경기 점수와 함께 경기별 심박·칼로리, 세션 최종값과 건강 운동 UUID도 같은 CloudKit 경로에 들어갈 수 있었다.
+
+- **업데이트** — iPhone에 내려와 있는 기존 저장소를 오프라인에서 연다. 이전 단계에서 경기 지표를 경기 행 ID로, 운동 최종값을 원본 행 ID로 로컬 건강 저장소에 복사한다. 별도 컨텍스트에서 사본을 검증한 뒤 같은 점수 파일을 새 스키마로 전환한다. 쓰기·검증에 실패하면 재시도 화면이 뜨며 같은 원본으로 다시 시작한다. 새 스키마에서는 세트 관계와 경기별 세션 연결이 유지된다. [저장소 구성과 이전](iOSApp/Services/RalliStorage.swift)
+- **건강 앱 연결** — 신규 설치는 온보딩 마지막 페이지에서, 기존 사용자는 건강 안내 한 장에서 선택한다. 건너뛰어도 점수 기록과 이전한 로컬 지표를 볼 수 있다. 이후 기록 탭의 하트 버튼에서 연결할 수 있다. 권한 요청을 마친 뒤에는 건강 앱에서 접근 범위를 바꿀 수 있다.
+- **재설치** — 동기화된 경기·세트·구간 시각·세션 ID는 같은 iCloud 계정의 점수 저장소에서 복원된다. 건강 앱 연결 후 iPhone은 HealthKit이 반환하는 기간의 테니스 운동을 읽는다. 점수가 없는 운동도 요약·기록·캘린더에 표시한다. 조회가 비었거나 거절됐을 때 기존 경기와 세트를 보존한다.
+- **세션 연결** — 워치 수신 기록의 운동 UUID가 일치하면 같은 운동이다. 연결이 없는 Ralli 출처 운동은 기존 세션의 시작·끝 시각이 일치하거나 같은 세션의 모든 경기가 운동 구간에 들고 양방향 후보가 하나일 때 연결한다. 다른 앱에서 기록했거나 구간이 모호하면 독립 운동으로 둔다. 워크아웃 하나에 경기 여러 판을 저장해도 통계에는 운동 한 번으로 집계한다. [연결 규칙](iOSApp/Services/TennisWorkoutLinks.swift)
+- **지표와 공유** — 워치가 전송한 측정값을 우선하고, HealthKit의 운동 통계와 해당 운동에 연결된 경기 구간 샘플로 누락된 값을 채운다. 권한·샘플이 없거나 연결 근거가 부족하면 값이 비어 있을 수 있다. 구버전의 경기 종료 시점 누적값까지 재설치로 복원되지는 않는다. 스티커는 로컬 운동의 시간과 활동 칼로리를 사용한다.
+- **구버전과 Production** — 이미 설치된 구버전은 기존 CloudKit 컨테이너·레코드 형식에 계속 접근하고 권한·배포 스키마가 허용하면 건강 필드도 다시 쓸 수 있다. 새 빌드는 경기·세트만 미러링한다. 이번 로컬 이전은 Production의 기존 건강 필드나 값을 일괄 삭제하지 않으므로 구버전이 읽을 가능성이 남는다. 실제로 저장된 값·Production 스키마 배포 상태는 이번 작업에서 조회하거나 변경하지 않았다. 출시 전 실제 계정과 기기에서 점수 동기화와 구·신 버전 공존을 확인해야 한다.
+
 ## 권한과 Xcode 설정
 
 아래는 저장소의 설정 파일 기준이다. 실제 서명·Developer Portal 설정은 사용하는 개발자 계정에서 확인한다.
 
 | 설정 | 대상·목적 | 확인할 곳 |
 |---|---|---|
-| HealthKit | iOS·Watch. Watch의 운동·심박·에너지 측정과 저장, iOS의 건강 운동 삭제 연동 | [iOS entitlements](TennisCounter.entitlements), [Watch entitlements](TennisCounter%20Watch%20App.entitlements), Signing & Capabilities |
+| HealthKit | iOS·Watch. Watch의 운동·심박·에너지 측정과 저장, iOS의 테니스 운동 읽기·삭제 연동 | [iOS entitlements](TennisCounter.entitlements), [Watch entitlements](TennisCounter%20Watch%20App.entitlements), Signing & Capabilities |
 | 건강 읽기·쓰기 설명 | 사용자 동의 화면의 문구 | 타깃 Info / Build Settings의 `NSHealthShareUsageDescription`, `NSHealthUpdateUsageDescription`; [iOS 번역](iOSApp/InfoPlist.xcstrings)·[Watch 번역](WatchApp/InfoPlist.xcstrings) |
-| 실제 건강 권한 요청 | Watch는 운동 쓰기와 활동·기초 에너지·심박 읽기를 요청. iOS 삭제 서비스는 운동 쓰기 권한을 요청 | [WorkoutSessionService](../../Packages/YJKit/Sources/WorkoutCore/WorkoutSessionService.swift), [WorkoutDeletionService](../../Packages/YJKit/Sources/WorkoutCore/WorkoutDeletionService.swift) |
+| 실제 건강 권한 요청 | Watch는 운동 쓰기와 활동·기초 에너지·심박 읽기를 요청. iOS는 테니스 기록 복원 시 운동·에너지·심박 읽기를, 삭제 시 운동 쓰기 권한을 요청 | [WorkoutSessionService](../../Packages/YJKit/Sources/WorkoutCore/WorkoutSessionService.swift), [WorkoutDeletionService](../../Packages/YJKit/Sources/WorkoutCore/WorkoutDeletionService.swift) |
 | App Groups | Watch 앱·컴플리케이션의 `group.com.yj.TennisCounter` | Watch entitlements와 [컴플리케이션 entitlements](ComplicationAppExtension.entitlements) |
 | iCloud / CloudKit | iOS 기록 동기화 | iOS entitlements의 컨테이너·서비스 |
 | Live Activities | 진행 중 경기 표시. 지원·빈번한 갱신 키가 iOS에 설정됨 | iOS Info의 `NSSupportsLiveActivities`, `NSSupportsLiveActivitiesFrequentUpdates`, [서비스](iOSApp/Services/LiveActivityService.swift) |

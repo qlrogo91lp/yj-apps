@@ -4,6 +4,7 @@ struct CalendarView: View {
     let matches: [Match]
     /// 현재 월 밖의 경기까지 포함한 소스. 날짜별 목록에서 거짓 빈 세션을 막는 데만 쓴다.
     let sourceMatches: [Match]?
+    let records: [WorkoutSessionRecord]
     let currentMonth: Date
     let onPrevious: () -> Void
     let onNext: () -> Void
@@ -18,7 +19,6 @@ struct CalendarView: View {
 
     private var dayRecords: [WorkoutSessionRecord] {
         guard let selectedDate else { return [] }
-        let records = (try? SessionPersistenceService.shared.fetchAll()) ?? []
         return MatchSessionGroup.recordsForGrouping(
             records,
             displayedMatches: dayMatches,
@@ -44,6 +44,7 @@ struct CalendarView: View {
             WeekdayLabels()
             CalendarGrid(
                 matches: matches,
+                workoutDays: Set(records.map { Calendar.current.startOfDay(for: $0.startedAt) }),
                 displayedMonth: currentMonth,
                 selectedDate: $selectedDate
             )

@@ -12,6 +12,7 @@ final class Segment {
     /// 워크아웃 시작으로부터의 오프셋(초). 정렬 키다.
     var startOffset: Int = 0
     var durationSeconds: Int = 0
+    var position: Int?
 
     /// CloudKit 요구사항: optional + `WorkoutRecord.segments` 가 inverse 로 지정한다.
     var record: WorkoutRecord?
@@ -21,9 +22,10 @@ final class Segment {
         set { kindRaw = newValue.rawValue }
     }
 
-    init(kind: SegmentKind, startOffset: Int, durationSeconds: Int) {
+    init(kind: SegmentKind, startOffset: Int, durationSeconds: Int, position: Int? = nil) {
         kindRaw = kind.rawValue
         self.startOffset = startOffset
         self.durationSeconds = durationSeconds
+        self.position = position
     }
 }

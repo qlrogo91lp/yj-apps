@@ -142,21 +142,25 @@ APPSTORE.md                         App Store 문구 원본 (ko · en-US). 규�
 
 | 데이터 | 원본 |
 |---|---|
-| 워크아웃 시각·시간·칼로리·심박 | **HealthKit** (SwiftData는 캐시) |
-| 세그먼트 · 부위 태그 · 메모 | **SwiftData** — HealthKit에 자리가 없다 |
-| 잔디 일별 집계 | SwiftData 파생 |
+| 앱이 기록한 워치 시각·시간·구간, 수동 기록, 부위 태그·메모 | 로컬 SwiftData · 앱 기록 전용 private CloudKit 백업 |
+| 건강 앱 운동의 시각·시간·종류와 모든 운동의 칼로리·심박 | HealthKit에서 읽거나 워치가 전달한 값을 기존 SwiftData에 로컬 저장 |
+| 잔디 일별 집계 | 날짜가 있는 SwiftData 기록에서 파생 |
 
-- `HKWorkoutActivity` 의 **이종 구간 전환은 실기기에서 불가능함이 확인됐다** (2026-09-03).
-  세그먼트는 앱이 직접 소유한다. 아키텍처 문서 2절이 근거다.
-- 워크아웃 세션 타입은 **근력으로 고정**한다 (D-M8).
-- 매칭 키는 `healthKitUUID`. CloudKit 제약으로 `.unique` 를 걸 수 없으므로
-  **중복 방지는 앱 코드 책임**이다. HealthKit 메타데이터에 부위를 넣지 않는다.
-  워치 재전송은 영속 ID와 부위·메모를 지킨 채 기존 레코드의 운동 데이터만 갱신한다.
-- **iCloud(CloudKit) 백업** (2026-11-19, YJ-48) — 재설치·기기 변경 대비용이고 여러 기기 동시 사용은 범위 밖이다. 컨테이너 `iCloud.com.yj.HaruchiFit`.
-  재설치 직후 HealthKit 재가져오기가 만든 임시 기록과 iCloud 에서 내려온 원래 기록이 `healthKitUUID` 로 겹치므로
-  `ModelContext.removeDuplicateWorkouts` 가 하나만 남긴다 (`WorkoutSyncCoordinator` 가 동기화 뒤와 원격 변경 때 부른다).
-  **모델에 필드를 추가하면 Development 에서 확인한 뒤 CloudKit Console 에서 Deploy Schema Changes 를 다시 해야 한다.**
-  배포 뒤에는 필드 삭제·이름 변경·타입 변경이 안 되고 추가만 된다
+- 기존 기본 SwiftData 파일과 건강 지표 열을 유지한다. `WorkoutStorageMigration`은 `.none`으로 열며 백업 메타데이터와 선택적
+  앱 식별자·구간 순서 열을 추가한다. iOS 본체와 스티커 단축어가 같은 컨테이너를 읽는다.
+- HealthKit 워크아웃 세션 타입은 근력으로 고정한다(D-M8). 이종 구간 전환이 실기기에서 거부되므로 세그먼트 원본을
+  앱에서 관리한다. HealthKit 메타데이터에 부위 태그를 넣지 않는다.
+- iOS의 `WorkoutBackupCoordinator`가 건강 권한과 독립적으로 실행된다. 지역 DB의 현재 앱 기록과 마지막 서버 ACK를 비교해
+  새 기록·편집을 재전송하고, 삭제는 같은 레코드 ID에 payload를 비운 tombstone으로 보낸다. 서버 change tag로 경합을 감지한다.
+  받은 페이지와 pull token은 같은 SQLite 저장에서 확정하고 오래된 token은 전체 재조회한다.
+- `WorkoutBackupPayload`만 운동을 인코딩한다. private zone `HaruchiAppRecordsV1`에서 운동 ID는 앱 UUID 또는 계정 키로
+  계산한 HMAC이다. 건강 앱 샘플은 전송하지 않으며, 원본 UUID와 읽은 지표는 로컬에 둔다. 이전 계정에 묶인 사본의 전송은
+  계정 변경 시 중지한다.
+- 가져오기는 연결된 기존 객체에 확인된 지표만 채운다. 앱 구간과 사용자 메모·태그는 유지한다. 연결 대기는 기록 목록에서 별도로 열고,
+  건강 앱과 연결되기 전에는 달력·집계·스티커에 사용하지 않는다. 다른 원본 구간은 운동 상세의 다른 버전으로 보존하고 한 운동으로 집계한다.
+  워치 메시지의 새 앱 UUID가 없는 구형 nil-UUID 메시지는 동일성을 추정할 수 없다.
+- 업데이트·이전·재설치 흐름, 기기 확인 항목과 구형 CloudKit 복원의 제한은 [README](README.md#업데이트와-새-설치-yj-51)를
+  참고한다. 실제 구형 Development 관계 fixture가 없어 서버 전용 레거시 변환은 구현하지 않았다.
 
 ### 폰↔워치
 

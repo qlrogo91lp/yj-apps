@@ -10,6 +10,7 @@ struct WorkoutRecordMessage: ConnectivityMessage {
 
     /// HealthKit 워크아웃 UUID. 폰이 이 값으로 중복을 걸러낸다. 저장에 실패했으면 nil.
     let healthKitUUID: UUID?
+    let appRecordID: UUID?
     let startedAt: Date
     let endedAt: Date
     let totalSeconds: Int
@@ -32,9 +33,11 @@ struct WorkoutRecordMessage: ConnectivityMessage {
          activeCalories: Double,
          totalCalories: Double,
          averageHeartRate: Double?,
-         segments: [SegmentPayload])
+         segments: [SegmentPayload],
+         appRecordID: UUID? = nil)
     {
         self.healthKitUUID = healthKitUUID
+        self.appRecordID = appRecordID
         self.startedAt = startedAt
         self.endedAt = endedAt
         self.totalSeconds = totalSeconds
@@ -49,6 +52,7 @@ struct WorkoutRecordMessage: ConnectivityMessage {
               let ended = dictionary["endedAt"] as? TimeInterval else { return nil }
 
         healthKitUUID = (dictionary["healthKitUUID"] as? String).flatMap(UUID.init(uuidString:))
+        appRecordID = (dictionary["appRecordID"] as? String).flatMap(UUID.init(uuidString:))
         startedAt = Date(timeIntervalSince1970: started)
         endedAt = Date(timeIntervalSince1970: ended)
         totalSeconds = dictionary["totalSeconds"] as? Int ?? 0
@@ -82,6 +86,7 @@ struct WorkoutRecordMessage: ConnectivityMessage {
         ]
         // WCSession 은 nil 값을 담을 수 없다 — 있을 때만 넣고 수신 측이 없으면 nil 로 읽는다.
         if let healthKitUUID { dictionary["healthKitUUID"] = healthKitUUID.uuidString }
+        if let appRecordID { dictionary["appRecordID"] = appRecordID.uuidString }
         if let averageHeartRate { dictionary["averageHeartRate"] = averageHeartRate }
         return dictionary
     }

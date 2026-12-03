@@ -13,6 +13,7 @@ enum HomeDashboardBuilder {
                           calendar: Calendar = .current,
                           locale: Locale = .current) -> HomeDashboard
     {
+        let records = WorkoutRecord.recordsForAggregation(records)
         let month = calendar.dateInterval(of: .month, for: now)
         let thisMonth = records.filter { month?.contains($0.startedAt) ?? false }
 

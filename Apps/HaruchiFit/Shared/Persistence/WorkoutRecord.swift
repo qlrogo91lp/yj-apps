@@ -12,6 +12,12 @@ final class WorkoutRecord {
     /// predicate 를 걸어 upsert 한다. 수동 기록은 nil 이다.
     var healthKitUUID: UUID?
 
+    /// Local ID for manual and nil-HealthKit Watch records. Older rows get one at the first backup scan.
+    var appRecordID: UUID?
+    /// Opaque backup record name for a restored row before HealthKit has supplied its local UUID.
+    var backupLink: String?
+    var backupAlternates: Data?
+
     var startedAt: Date = Date()
     var endedAt: Date?
     /// 워크아웃 전체 시간(초). 세그먼트 시간의 합과 반올림 오차만큼 다를 수 있다.
@@ -20,6 +26,8 @@ final class WorkoutRecord {
     var activeCalories: Double?
     /// 활동 + 휴식. 화면에 넘기는 값은 워크아웃 누적값이다 (CLAUDE.md 워크아웃 동작 계약).
     var totalCalories: Double?
+    /// Older imports copied active calories into the total column. Keep that value on disk.
+    var hasConfirmedHealthTotal: Bool?
     var averageHeartRate: Double?
 
     /// 순서 있는 구간. `startOffset` 오름차순으로 읽는다 — SwiftData 관계는 순서를 보장하지 않는다.
@@ -47,7 +55,24 @@ final class WorkoutRecord {
 
     /// 시작 오프셋 순으로 정렬된 구간. 화면은 항상 이쪽을 쓴다.
     var orderedSegments: [Segment] {
-        (segments ?? []).sorted { $0.startOffset < $1.startOffset }
+        let values = segments ?? []
+        if values.allSatisfy({ $0.position != nil }) {
+            return values.sorted { ($0.position ?? 0) < ($1.position ?? 0) }
+        }
+        return values.sorted {
+            ($0.startOffset, $0.position ?? Int.max, $0.kindRaw, $0.durationSeconds)
+                < ($1.startOffset, $1.position ?? Int.max, $1.kindRaw, $1.durationSeconds)
+        }
+    }
+
+    var isHealthLinkPending: Bool {
+        source == .healthKitImport && healthKitUUID == nil && backupLink != nil
+    }
+
+    var reportedTotalCalories: Double? {
+        if hasConfirmedHealthTotal == false { return nil }
+        if source == .healthKitImport, hasConfirmedHealthTotal == nil, totalCalories == activeCalories { return nil }
+        return totalCalories
     }
 
     var effectiveEndedAt: Date {

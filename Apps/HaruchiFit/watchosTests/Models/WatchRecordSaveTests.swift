@@ -85,6 +85,49 @@ struct WatchRecordSaveTests {
         #expect(try context.fetch(FetchDescriptor<Segment>()).count == 2)
     }
 
+    @Test func resendWithoutSegmentsKeepsOriginalSegments() throws {
+        let context = try GrassFixture.makeContext()
+        let uuid = UUID()
+        try context.saveWatchRecord(message(uuid: uuid))
+
+        try context.saveWatchRecord(message(uuid: uuid, segments: [], activeCalories: 300))
+
+        let record = try #require(records(context).first)
+        #expect(record.activeCalories == 300)
+        #expect(record.orderedSegments.map(\.kind) == [.strength, .cardio])
+        #expect(try context.fetch(FetchDescriptor<Segment>()).count == 2)
+    }
+
+    @Test func resendUpdatesMatchingWatchSegmentsAmongDuplicates() throws {
+        let context = try GrassFixture.makeContext()
+        let uuid = UUID()
+        try context.saveWatchRecord(message(uuid: uuid))
+        let original = try #require(records(context).first)
+        original.memo = "혼합 운동"
+        let other = GrassFixture.record(in: context, startedAt: start, totalSeconds: 3600,
+                                        segments: [(.strength, 0, 3600)])
+        other.healthKitUUID = uuid
+        other.memo = "근력 운동"
+        try context.save()
+
+        let descriptor = FetchDescriptor<WorkoutRecord>(predicate: #Predicate { $0.healthKitUUID == uuid })
+        let first = try #require(context.fetch(descriptor).first)
+        let target = first === original ? other : original
+        let payload = target.orderedSegments.map {
+            WorkoutRecordMessage.SegmentPayload(kind: $0.kind, startOffset: $0.startOffset,
+                                                durationSeconds: $0.durationSeconds)
+        }
+        try context.saveWatchRecord(message(uuid: uuid, segments: payload, activeCalories: 300))
+
+        #expect(try records(context).count == 2)
+        #expect(target.activeCalories == 300)
+        #expect(first.activeCalories != 300)
+        #expect(original.orderedSegments.map(\.kind) == [.strength, .cardio])
+        #expect(other.orderedSegments.map(\.kind) == [.strength])
+        #expect(original.memo == "혼합 운동")
+        #expect(other.memo == "근력 운동")
+    }
+
     @Test("서로 다른 UUID 를 연달아 저장하면 둘 다 남는다")
     func consecutiveMessagesAreAllSaved() throws {
         let context = try GrassFixture.makeContext()
@@ -103,5 +146,45 @@ struct WatchRecordSaveTests {
         try context.saveWatchRecord(message(uuid: nil))
 
         #expect(try records(context).count == 2)
+    }
+
+    @Test func nilHealthIDWithAnAppIDReplaysOnlyOnceAfterRestore() throws {
+        let source = try GrassFixture.makeContext()
+        let base = message(uuid: nil)
+        var wire = base.toDictionary()
+        #expect(WorkoutRecordMessage(from: wire)?.appRecordID == nil)
+        let id = UUID()
+        wire["appRecordID"] = id.uuidString
+        let queued = try #require(WorkoutRecordMessage(from: wire))
+        #expect(queued.appRecordID == id)
+        #expect(queued.toDictionary()["appRecordID"] as? String == id.uuidString)
+        try source.saveWatchRecord(queued)
+        try source.saveWatchRecord(queued)
+        #expect(try records(source).count == 1)
+
+        let fresh = try GrassFixture.makeContext()
+        try fresh.applyWorkoutBackupPage(source.pendingWorkoutBackup())
+        try fresh.save()
+        try fresh.saveWatchRecord(queued)
+        #expect(try records(fresh).count == 1)
+    }
+
+    @Test func replayOfAConflictingWatchTimelineRetainsTheSelectedOriginal() throws {
+        let context = try GrassFixture.makeContext()
+        let state = try context.bindWorkoutBackup(to: "fixture")
+        state.linkKey = Data(repeating: 13, count: 32)
+        try context.save()
+        let uuid = UUID()
+        let mixed = message(uuid: uuid)
+        let single = message(uuid: uuid, segments: [.init(kind: .strength, startOffset: 0, durationSeconds: 3600)])
+        try context.saveWatchRecord(mixed)
+        try context.saveWatchRecord(single)
+        let batch = try context.pendingWorkoutBackup()
+        try context.acknowledgeWorkoutBackup(batch)
+        try context.saveWatchRecord(single)
+        let restored = try #require(records(context).first)
+        #expect(restored.orderedSegments.map(\.kind) == [.strength, .cardio])
+        #expect(batch.first?.payload?.alternateWorkouts?.first?.segments.first?.durationSeconds == 3600)
+        #expect(try context.pendingWorkoutBackup().isEmpty)
     }
 }

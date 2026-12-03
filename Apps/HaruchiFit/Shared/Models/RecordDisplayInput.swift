@@ -12,6 +12,8 @@ struct RecordDisplayInput: Equatable {
     let startedAt: Date
     let totalSeconds: Int
     let totalCalories: Double?
+    let activeCalories: Double?
+    let awaitingHealthLink: Bool
     let bodyParts: [BodyPart]
     let segments: [SegmentInput]
 
@@ -20,6 +22,8 @@ struct RecordDisplayInput: Equatable {
         startedAt = record.startedAt
         totalSeconds = record.totalSeconds
         totalCalories = record.totalCalories
+        activeCalories = record.activeCalories
+        awaitingHealthLink = record.isHealthLinkPending
         bodyParts = record.bodyParts
         segments = record.orderedSegments.map { SegmentInput(kind: $0.kind, durationSeconds: $0.durationSeconds) }
     }

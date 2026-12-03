@@ -1,49 +1,82 @@
-import PersistenceCore
 import SwiftData
 import SwiftUI
 
 @main
 struct TennisCounterApp: App {
-    static let modelContainer = PersistenceContainerFactory.make(
-        for: [Match.self, SetRecord.self, WorkoutSessionRecord.self]
-    )
-    private let watchConnectivity = MatchConnectivity.shared
-    /// 경기 화면과 무관하게 세션 레코드를 저장한다. 앱 수명 내내 잡고 있어야 경기 없는
-    /// 워크아웃의 기록을 놓치지 않는다 — WorkoutSessionRecorder 주석을 본다.
-    private let sessionRecorder: WorkoutSessionRecorder
-    /// 경기 화면과 무관하게 워치의 경기 저장 요청을 받는다 — WatchMatchSaver 주석을 본다.
-    private let matchSaver: WatchMatchSaver
+    @State private var storage: RalliStorage?
+    @State private var openFailed = false
     @State private var isLaunching = true
-    /// 마지막으로 본 온보딩 버전. 0 = 본 적 없음. 규칙은 OnboardingGate.
     @AppStorage("onboardingSeenVersion") private var onboardingSeenVersion = 0
+    @AppStorage("tennisHealthIntroSeen") private var tennisHealthIntroSeen = false
+    @AppStorage("tennisHealthImportRequested") private var healthImportRequested = false
+    @AppStorage("upgradedBeforeRalliHealthIntro") private var upgraded = false
+    private var intro: OnboardingGate.Intro {
+        OnboardingGate.intro(seenVersion: onboardingSeenVersion, healthSeen: tennisHealthIntroSeen, upgraded: upgraded)
+    }
+
+    @State private var isRequesting = false
 
     init() {
         AppCrashReporter.start()
-        // CloudKit 동기화 시도 → iCloud 미로그인·시뮬레이터 등 실패 시 로컬 폴백 (팩토리가 처리)
-        MatchPersistenceService.shared.configure(with: ModelContext(Self.modelContainer))
-        SessionPersistenceService.shared.configure(with: ModelContext(Self.modelContainer))
-        sessionRecorder = WorkoutSessionRecorder()
-        matchSaver = WatchMatchSaver()
+        _ = MatchConnectivity.shared
         Task { @MainActor in LiveActivityService.shared.endAll() }
     }
 
     var body: some Scene {
         WindowGroup {
-            if isLaunching {
-                LaunchScreenView(onFinished: { isLaunching = false })
-            } else if OnboardingGate.shouldShow(seenVersion: onboardingSeenVersion) {
-                OnboardingView(onFinished: {
-                    withAnimation { onboardingSeenVersion = OnboardingGate.version }
-                })
-            } else {
-                MainTabView()
+            Group {
+                if openFailed {
+                    VStack {
+                        Text("storage_open_failed")
+                        Button("storage_retry", action: openStores)
+                    }
+                } else if isLaunching || storage == nil {
+                    LaunchScreenView(onFinished: { isLaunching = false })
+                } else if intro == .walkthrough {
+                    OnboardingView(onFinished: finishIntro)
+                        .disabled(isRequesting)
+                } else if intro == .health {
+                    OnboardingView(healthOnly: true, onFinished: finishIntro)
+                        .disabled(isRequesting)
+                } else if let storage {
+                    MainTabView(healthContainer: storage.health)
+                        .modifier(TennisHealthRefresh())
+                        .modelContainer(storage.scores)
+                }
             }
+            .task { openStores() }
         }
-        .modelContainer(Self.modelContainer)
+    }
+
+    private func openStores() {
+        do {
+            let stores = try RalliAppStores.shared.open()
+            if stores.upgradedExistingStore, !tennisHealthIntroSeen { upgraded = true }
+            storage = stores
+            openFailed = false
+        } catch {
+            openFailed = true
+        }
+    }
+
+    private func finishIntro(requestHealth: Bool) {
+        guard !isRequesting else { return }
+        isRequesting = true
+        Task { @MainActor in
+            let requested = await requestHealth ? (try? TennisHealthKitReader().requestAccess()) == true : false
+            withAnimation {
+                healthImportRequested = requested
+                upgraded = false
+                tennisHealthIntroSeen = true
+                onboardingSeenVersion = OnboardingGate.version
+            }
+            isRequesting = false
+        }
     }
 }
 
 struct MainTabView: View {
+    let healthContainer: ModelContainer
     @State private var isMatchActive = false
     @State private var selectedTab: Int = 0
     @State private var historyActivationID = 0
@@ -56,7 +89,7 @@ struct MainTabView: View {
             Color.black.ignoresSafeArea()
 
             TabView(selection: Binding(get: { selectedTab }, set: { selectTab($0) })) {
-                SummaryView(onShowHistory: { selectTab(2, showList: true) })
+                SummaryView(healthContainer: healthContainer, onShowHistory: { selectTab(2, showList: true) })
                     .tabItem { Label(String(localized: "tab_summary"), systemImage: "chart.bar.fill") }
                     .tag(0)
 

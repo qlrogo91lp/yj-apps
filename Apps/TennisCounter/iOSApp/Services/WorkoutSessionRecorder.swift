@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 
 /// 워크아웃 종료 메시지의 최종값을 세션 레코드로 저장한다.
 ///
@@ -21,6 +22,11 @@ final class WorkoutSessionRecorder {
         self.connectivity = connectivity
         self.persistence = persistence
 
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .compactMap { [weak connectivity] _ in connectivity?.receivedSessionResult }
+            .sink { [weak self] message in self?.record(message) }
+            .store(in: &cancellables)
+
         connectivity.$receivedSessionResult
             .compactMap(\.self)
             .receive(on: DispatchQueue.main)
@@ -31,12 +37,13 @@ final class WorkoutSessionRecorder {
     /// 최종값이 하나도 없으면(구버전 워치) 저장하지 않는다 — 빈 레코드가 폴백을 가로막는다.
     @discardableResult
     func record(_ message: WorkoutEndMessage) -> WorkoutSessionRecord? {
-        connectivity.receivedSessionResult = nil
-
         guard message.elapsedSeconds != nil
             || message.activeCalories != nil
             || message.averageHeartRate != nil
-        else { return nil }
+        else {
+            consume(message)
+            return nil
+        }
 
         let record = WorkoutSessionRecord()
         record.workoutSessionId = message.sessionId
@@ -47,7 +54,18 @@ final class WorkoutSessionRecorder {
         record.totalCalories = message.totalCalories
         record.averageHeartRate = message.averageHeartRate
         record.healthKitUUID = message.healthKitUUID
-        try? persistence.upsert(record)
-        return record
+        do {
+            try persistence.upsert(record)
+            consume(message)
+            return record
+        } catch {
+            return nil
+        }
+    }
+
+    private func consume(_ message: WorkoutEndMessage) {
+        if connectivity.receivedSessionResult?.sessionId == message.sessionId {
+            connectivity.receivedSessionResult = nil
+        }
     }
 }

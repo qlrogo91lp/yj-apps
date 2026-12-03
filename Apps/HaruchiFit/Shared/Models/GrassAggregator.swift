@@ -4,9 +4,8 @@ import Foundation
 /// 같은 결과를 나눠 쓴다 — 화면부터 만들면 셋이 각자 계산하게 되고, 규칙이 갈린 뒤에
 /// 합치는 건 훨씬 비싸다 (스펙 "왜 화면보다 먼저인가").
 ///
-/// **필터를 갖지 않는다.** 들어온 건 다 센다. D-M5 의 "근력·유산소로 분류되는 워크아웃만
-/// 반영" 은 #2 HealthKit import 가 매핑 표로 **입구에서** 지킨다 — 두 곳에서 거르면
-/// 규칙이 갈린다 (스펙 4.5).
+/// 종목 필터는 HealthKit 가져오기 단계가 맡는다 (스펙 4.5).
+/// 같은 HealthKit UUID의 기록이 여러 개면 대표 기록만 집계한다.
 enum GrassAggregator {
     /// 하루의 경계는 **시작 시각**이다 (스펙 4.1). 23:40 에 시작해 00:30 에 끝난 세션은
     /// 전부 시작한 날 칸에 들어간다.
@@ -20,7 +19,7 @@ enum GrassAggregator {
                      calendar: Calendar = .current) -> [DailyAggregate]
     {
         var buckets: [Date: Bucket] = [:]
-        for record in records {
+        for record in WorkoutRecord.recordsForAggregation(records) {
             let day = calendar.startOfDay(for: record.startedAt)
             buckets[day, default: Bucket()].add(record)
         }

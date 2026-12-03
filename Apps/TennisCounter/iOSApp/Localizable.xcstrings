@@ -978,13 +978,64 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every match is saved as a tennis workout. Calories, heart rate and time build up in Health."
+            "value" : "Allow Ralli to read tennis workouts, heart rate and energy from Health. Workouts appear in your history even without a score. You can skip this and keep using your match records."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "경기마다 테니스 워크아웃으로 저장됩니다. 칼로리·심박·시간이 건강 앱에 쌓입니다."
+            "value" : "건강 앱에서 읽기를 허용한 테니스 운동과 심박·칼로리를 기록에 표시합니다. 점수가 없는 운동도 볼 수 있어요. 건너뛰어도 기존 경기 기록을 사용할 수 있습니다."
+          }
+        }
+      }
+    },
+    "onboarding_health_connect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Health"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "건강 앱 연결"
+          }
+        }
+      }
+    },
+    "storage_open_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your records could not be opened. Please try again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기록을 열 수 없습니다. 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "storage_retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시도"
           }
         }
       }

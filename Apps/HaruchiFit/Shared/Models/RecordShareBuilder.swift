@@ -3,7 +3,7 @@ import WorkoutCore
 
 enum RecordShareBuilder {
     static func latestRecord(in records: [WorkoutRecord]) -> WorkoutRecord? {
-        records.max {
+        records.lazy.filter { !$0.isHealthLinkPending }.max {
             if $0.effectiveEndedAt != $1.effectiveEndedAt { return $0.effectiveEndedAt < $1.effectiveEndedAt }
             return $0.startedAt < $1.startedAt
         }
@@ -21,7 +21,7 @@ enum RecordShareBuilder {
                 durationSeconds: record.totalSeconds,
                 caloriesBurned: record.activeCalories ?? 0,
                 averageHeartRate: record.averageHeartRate,
-                totalCaloriesBurned: record.totalCalories ?? 0
+                totalCaloriesBurned: record.reportedTotalCalories ?? 0
             ),
             composition: composition
         )

@@ -4,8 +4,9 @@ import SwiftData
 
 @MainActor
 final class RecordDetailViewModel: ObservableObject {
-    let summary: RecordDetailSummary
-    let shareContent: RecordShareContent
+    let summary: RecordDetailSummary?
+    let shareContent: RecordShareContent?
+    let alternativeWorkouts: [WorkoutBackupPayload.Workout]
     @Published private(set) var bodyParts: [BodyPart]
     @Published var memoDraft: String
     /// 메모를 실제로 저장할 때마다 1씩 오른다. 화면은 이 값의 변화를 보고 `저장됨` 표시를 띄운다.
@@ -13,6 +14,7 @@ final class RecordDetailViewModel: ObservableObject {
     let isManual: Bool
     private let record: WorkoutRecord
     private let context: ModelContext
+    private var lastSavedMemo: String
 
     init(record: WorkoutRecord,
          context: ModelContext,
@@ -22,9 +24,13 @@ final class RecordDetailViewModel: ObservableObject {
         self.record = record
         isManual = record.source == .manual
         self.context = context
-        summary = RecordDetailBuilder.summary(for: record, now: Date(), calendar: calendar)
-        shareContent = RecordShareBuilder.content(for: record)
+        summary = record.isHealthLinkPending ? nil : RecordDetailBuilder.summary(for: record, now: Date(), calendar: calendar)
+        shareContent = record.isHealthLinkPending ? nil : RecordShareBuilder.content(for: record)
+        alternativeWorkouts = record.backupAlternates.flatMap {
+            try? JSONDecoder().decode([WorkoutBackupPayload.Workout].self, from: $0)
+        } ?? []
         bodyParts = record.bodyParts
+        lastSavedMemo = record.memo ?? ""
         memoDraft = initialMemoDraft ?? record.memo ?? ""
     }
 
@@ -34,11 +40,15 @@ final class RecordDetailViewModel: ObservableObject {
     }
 
     func commitMemo() -> Bool {
+        guard memoDraft != lastSavedMemo else { return true }
         let before = record.memo
         record.setMemo(memoDraft)
         guard record.memo != before else { memoDraft = record.memo ?? ""; return true }
         let saved = persist(normalizeMemoDraft: true)
-        if saved { memoSaveCount += 1 }
+        if saved {
+            lastSavedMemo = memoDraft
+            memoSaveCount += 1
+        }
         return saved
     }
 

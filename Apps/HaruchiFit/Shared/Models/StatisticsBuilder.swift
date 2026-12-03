@@ -4,6 +4,13 @@ import Foundation
 enum StatisticsBuilder {
     private static let milestones = [10, 25, 50, 100, 200, 300, 500]
 
+    static func dashboard(from records: [WorkoutRecord], selectedYear: Int?, now: Date, calendar: Calendar) -> StatisticsDashboard {
+        let eligible = WorkoutRecord.recordsForAggregation(records).filter { $0.startedAt <= now }
+        return dashboard(from: eligible.map { StatisticsRecordInput(record: $0) },
+                         aggregates: GrassAggregator.fold(eligible, calendar: calendar),
+                         selectedYear: selectedYear, now: now, calendar: calendar)
+    }
+
     static func dashboard(from inputs: [StatisticsRecordInput],
                           aggregates: [DailyAggregate],
                           selectedYear: Int?,

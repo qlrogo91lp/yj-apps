@@ -7,4 +7,11 @@ enum OnboardingGate {
     static func shouldShow(seenVersion: Int) -> Bool {
         seenVersion < version
     }
+
+    enum Intro: Equatable { case walkthrough, health, finished }
+
+    static func intro(seenVersion: Int, healthSeen: Bool, upgraded: Bool) -> Intro {
+        if !upgraded, shouldShow(seenVersion: seenVersion) { return .walkthrough }
+        return healthSeen ? .finished : .health
+    }
 }

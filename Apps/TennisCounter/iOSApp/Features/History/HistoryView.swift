@@ -8,6 +8,7 @@ struct HistoryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = HistoryViewModel()
+    @AppStorage("tennisHealthImportRequested") private var healthImportRequested = false
     @State private var selectedSession: MatchSessionGroup?
     @State private var pendingDelete: MatchSessionGroup?
 
@@ -30,6 +31,7 @@ struct HistoryView: View {
                     CalendarView(
                         matches: viewModel.calendarMatches,
                         sourceMatches: viewModel.calendarSourceMatches,
+                        records: viewModel.calendarRecords,
                         currentMonth: viewModel.currentMonth,
                         onPrevious: { viewModel.changeMonth(by: -1) },
                         onNext: { viewModel.changeMonth(by: 1) },
@@ -42,6 +44,17 @@ struct HistoryView: View {
             }
             .navigationTitle(String(localized: "history_title"))
             .toolbar {
+                if !healthImportRequested {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            Task {
+                                healthImportRequested = await (try? TennisHealthKitReader().requestAccess()) == true
+                            }
+                        } label: {
+                            Label(String(localized: "onboarding_health_connect"), systemImage: "heart")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: { viewModel.toggleViewMode() }, label: {
                         Image(systemName: viewModel.viewMode == .list ? "calendar" : "list.bullet")

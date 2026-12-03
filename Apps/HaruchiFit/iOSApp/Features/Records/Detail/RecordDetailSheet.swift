@@ -48,6 +48,8 @@ private struct RecordDetailSheetModifier: ViewModifier {
                 memoDrafts[record.persistentModelID] = nil
                 onFinish()
             }
+            .onAppear { sync.protectedRecordID = record.persistentModelID }
+            .onDisappear { sync.protectedRecordID = nil }
         }
     }
 
@@ -62,6 +64,7 @@ private struct RecordDetailSheetModifier: ViewModifier {
         } else if let record = editAfterDismiss {
             editAfterDismiss = nil
             onFinish()
+            sync.protectedRecordID = record.persistentModelID
             editing = record
         } else {
             onFinish()

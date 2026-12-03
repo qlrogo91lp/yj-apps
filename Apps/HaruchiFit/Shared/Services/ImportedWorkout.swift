@@ -13,6 +13,20 @@ nonisolated struct ImportedWorkout: Equatable, Identifiable {
     let totalSeconds: Int
     let activeCalories: Double?
     let averageHeartRate: Double?
+    let totalCalories: Double?
+
+    init(uuid: UUID, kind: SegmentKind, startedAt: Date, endedAt: Date, totalSeconds: Int,
+         activeCalories: Double?, averageHeartRate: Double?, totalCalories: Double? = nil)
+    {
+        self.uuid = uuid
+        self.kind = kind
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.totalSeconds = totalSeconds
+        self.activeCalories = activeCalories
+        self.averageHeartRate = averageHeartRate
+        self.totalCalories = totalCalories
+    }
 
     var id: UUID {
         uuid
