@@ -116,6 +116,14 @@ class WorkoutSessionViewModel: ObservableObject {
             .sink { [weak self] msg in _ = self?.handleIncomingMatchEnd(msg) }
             .store(in: &cancellables)
 
+        connectivity.$receivedSessionResult
+            .compactMap(\.self)
+            .sink { [weak self] message in
+                guard let self, hasSyncedSession, sessionId == message.sessionId else { return }
+                finishRemoteWorkout()
+            }
+            .store(in: &cancellables)
+
         connectivity.$receivedWorkoutEnd
             .compactMap(\.self)
             .receive(on: DispatchQueue.main)
@@ -137,9 +145,18 @@ class WorkoutSessionViewModel: ObservableObject {
     }
 
     private func handleIncomingWorkoutEnd(_ message: WorkoutEndMessage) {
-        // 매치가 한 번도 시작되지 않았으면 sessionId가 아직 상대와 동기화되지 않았으므로 무조건 수용한다.
-        if hasSyncedSession, message.sessionId != sessionId { return }
+        if hasSyncedSession {
+            guard message.sessionId == sessionId else { return }
+        } else if let startedAt, let endedAt = message.endedAt, endedAt < startedAt {
+            // ID를 교환하기 전이라도 새 운동을 열기 전에 끝난 워크아웃은 구별할 수 있다.
+            return
+        }
         connectivity.receivedWorkoutEnd = nil
+        finishRemoteWorkout()
+    }
+
+    private func finishRemoteWorkout() {
+        guard !remoteWorkoutEnded else { return }
         // 레코드 저장은 WorkoutSessionRecorder 가 별도 채널로 맡는다 — 이 화면이 떠 있지 않은
         // 워크아웃(경기 없이 운동만 한 경우)도 기록이 남아야 하기 때문이다.
         endSession(notifyRemote: false)
@@ -165,6 +182,10 @@ class WorkoutSessionViewModel: ObservableObject {
     }
 
     func startMatch(options: MatchOptions, sessionId: UUID? = nil, matchId: UUID? = nil, isRemote: Bool = false) {
+        if isRemote, connectivity.hasEnded(sessionId ?? self.sessionId) {
+            finishRemoteWorkout()
+            return
+        }
         crashReporter.log("match started")
         isDriver = !isRemote
         hasSyncedSession = true
@@ -284,6 +305,7 @@ class WorkoutSessionViewModel: ObservableObject {
     }
 
     private func handleIncomingSessionStart(_ msg: SessionStartMessage) {
+        guard connectivity.canAdoptSession(msg) else { return }
         if case .playing = phase {
             // 동시 시작 race: 이미 driver로 진행 중이면 더 작은 sessionId 쪽이 우선권을 가진다.
             guard isDriver, msg.sessionId.uuidString < sessionId.uuidString else { return }
@@ -377,8 +399,8 @@ extension WorkoutSessionViewModel {
 
 #if DEBUG
     extension WorkoutSessionViewModel {
-        func handleIncomingWorkoutEndForTest(_ id: UUID) {
-            handleIncomingWorkoutEnd(WorkoutEndMessage(sessionId: id))
+        func handleIncomingWorkoutEndForTest(_ id: UUID, endedAt: Date? = nil) {
+            handleIncomingWorkoutEnd(WorkoutEndMessage(sessionId: id, endedAt: endedAt))
         }
 
         func handleIncomingMatchResetForTest(_ id: UUID) {

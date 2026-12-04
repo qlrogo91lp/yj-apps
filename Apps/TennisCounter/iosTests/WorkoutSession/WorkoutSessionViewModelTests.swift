@@ -441,6 +441,29 @@ struct WorkoutSessionViewModelTests {
         #expect(vm.scoreVM.options.mode == .oneSet) // 더 큰 sessionId는 우선권이 없어 무시되고 driver 유지
     }
 
+    @Test @MainActor func previousWorkoutEndKeepsNewUnsyncedWorkoutOpen() {
+        let vm = WorkoutSessionViewModel()
+        let now = Date()
+        vm.startSession(startDate: now)
+        vm.handleIncomingWorkoutEndForTest(UUID(), endedAt: now.addingTimeInterval(-5))
+        #expect(!vm.remoteWorkoutEnded)
+    }
+
+    @Test @MainActor func delayedEndOnlyClosesMatchingWorkout() {
+        let vm = WorkoutSessionViewModel()
+        let connectivity = MatchConnectivity.shared
+        let id = UUID()
+        let start = Date().addingTimeInterval(-13 * 3600)
+        connectivity.receiveWorkoutResult(WorkoutEndMessage(sessionId: UUID(), endedAt: start))
+        #expect(!vm.remoteWorkoutEnded)
+        vm.startSession(startDate: start)
+        vm.startMatch(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false), sessionId: id, isRemote: true)
+        connectivity.receiveWorkoutResult(WorkoutEndMessage(sessionId: UUID(), endedAt: start))
+        #expect(!vm.remoteWorkoutEnded)
+        connectivity.receiveWorkoutResult(WorkoutEndMessage(sessionId: id, endedAt: start.addingTimeInterval(3600)))
+        #expect(vm.remoteWorkoutEnded)
+    }
+
     @Test @MainActor func workoutEndIgnoredWhenSessionIdMismatch() {
         let vm = WorkoutSessionViewModel()
         vm.startMatch(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false))

@@ -4,6 +4,16 @@ import Testing
 import WorkoutCore
 
 struct MatchConnectivityTests {
+    @Test @MainActor func endedWorkoutCannotBeAdoptedAgain() {
+        let connectivity = MatchConnectivity.shared
+        let id = UUID()
+        let start = SessionStartMessage(sessionId: id, options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false))
+        connectivity.receivedSessionStart = start
+        connectivity.receiveWorkoutResult(WorkoutEndMessage(sessionId: id))
+        #expect(connectivity.receivedSessionStart?.sessionId != id)
+        #expect(!connectivity.canAdoptSession(start))
+    }
+
     @Test func recentSessionStartIsNotStale() {
         let now = 1_000_000.0
         #expect(MatchConnectivity.isSessionStartStale(workoutStartDate: now - 60, now: now) == false)
