@@ -125,7 +125,7 @@ struct MainTabView: View {
             }
         }
         .onReceive(connectivity.$receivedSessionStart.compactMap(\.self)) { msg in
-            guard !isMatchActive else { return }
+            guard !isMatchActive, connectivity.canAdoptSession(msg) else { return }
             remoteSession = msg
             connectivity.receivedSessionStart = nil
             connectivity.receivedWorkoutEnd = nil
