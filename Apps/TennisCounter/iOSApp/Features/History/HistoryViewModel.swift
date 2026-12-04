@@ -17,6 +17,7 @@ final class HistoryViewModel: ObservableObject {
     @Published var hasMore: Bool = true
     @Published var currentMonth: Date = .init()
     @Published private(set) var listSessions: [MatchSessionGroup] = []
+    @Published private(set) var calendarRecords: [WorkoutSessionRecord] = []
     @Published var selectedDate: Date?
     @Published var deletionFailure: WorkoutDeletionOutcome?
 
@@ -99,7 +100,7 @@ final class HistoryViewModel: ObservableObject {
             predicate: predicate,
             sortBy: [SortDescriptor(\.startedAt)]
         )
-        guard let matches = try? context.fetch(descriptor),
+        guard let matches = try? matchStore.hydrate(context.fetch(descriptor)),
               !matches.isEmpty || session.record != nil
         else { return nil }
         return MatchSessionGroup(id: session.id, matches: matches, record: session.record)
@@ -121,7 +122,7 @@ final class HistoryViewModel: ObservableObject {
             // 다음 페이지 경계도 함께 당겨져 건너뛰는 기록이 없다.
             descriptor.fetchOffset = listMatches.count
 
-            let fetched = (try? context.fetch(descriptor)) ?? []
+            let fetched = (try? matchStore.hydrate(context.fetch(descriptor))) ?? []
             guard !fetched.isEmpty else {
                 hasMore = false
                 rebuildSessions()
@@ -150,6 +151,7 @@ final class HistoryViewModel: ObservableObject {
         for match in matches {
             try? matchStore.delete(match)
         }
+        calendarRecords.removeAll { $0.workoutSessionId == session.id }
         try? sessionStore.delete(sessionId: session.id)
 
         listMatches.removeAll { matchIds.contains($0.id) }
@@ -196,7 +198,8 @@ final class HistoryViewModel: ObservableObject {
         currentMonth = newMonth
         // 먼저 그 달을 읽고 나서 고른다. 순서를 뒤집으면 이전 달 데이터로 고르게 된다.
         loadCalendarMatches()
-        selectedDate = calendarMatches.map(\.startedAt).max()
+        selectedDate = (calendarMatches.map(\.startedAt) + calendarRecords.map(\.startedAt))
+            .filter { Calendar.current.isDate($0, equalTo: currentMonth, toGranularity: .month) }.max()
     }
 
     func toggleViewMode() {
@@ -213,7 +216,10 @@ final class HistoryViewModel: ObservableObject {
             predicate: predicate,
             sortBy: [SortDescriptor(\Match.startedAt, order: .reverse)]
         )
-        calendarMatches = (try? context.fetch(descriptor)) ?? []
+        calendarMatches = (try? matchStore.hydrate(context.fetch(descriptor))) ?? []
         calendarSourceMatches = try? context.fetch(FetchDescriptor<Match>())
+        calendarRecords = MatchSessionGroup.recordsForGrouping(
+            (try? sessionStore.fetchAll()) ?? [], displayedMatches: calendarMatches, sourceMatches: calendarSourceMatches
+        ) { $0.startedAt >= start && $0.startedAt < end }
     }
 }

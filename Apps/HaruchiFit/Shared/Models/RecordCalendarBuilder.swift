@@ -35,8 +35,10 @@ enum RecordCalendarBuilder {
     {
         let monthStart = calendar.dateInterval(of: .month, for: displayedMonth)?.start ?? displayedMonth
         let monthEnd = calendar.date(byAdding: .month, value: 1, to: monthStart) ?? monthStart
-        let visible = records.filter { $0.startedAt >= monthStart && $0.startedAt < monthEnd && $0.startedAt <= now }
-        let aggregates = Dictionary(uniqueKeysWithValues: GrassAggregator.fold(visible, calendar: calendar).map { ($0.day, $0) })
+        let inMonth: (WorkoutRecord) -> Bool = { $0.startedAt >= monthStart && $0.startedAt < monthEnd && $0.startedAt <= now }
+        let visible = records.filter(inMonth)
+        let summaryRecords = WorkoutRecord.recordsForAggregation(records).filter(inMonth)
+        let aggregates = Dictionary(uniqueKeysWithValues: GrassAggregator.fold(summaryRecords, calendar: calendar).map { ($0.day, $0) })
         let range = calendar.range(of: .day, in: .month, for: monthStart) ?? 1 ..< 1
         let leading = (calendar.component(.weekday, from: monthStart) - calendar.firstWeekday + 7) % 7
         let days = range.compactMap { day -> RecordCalendarDay? in
@@ -72,7 +74,7 @@ enum RecordCalendarBuilder {
         return RecordCalendarMonth(calendar: calendar,
                                    monthStart: monthStart,
                                    title: title,
-                                   summary: summary(for: visible),
+                                   summary: summary(for: summaryRecords),
                                    weekdays: weekdays,
                                    cells: cells,
                                    days: days,

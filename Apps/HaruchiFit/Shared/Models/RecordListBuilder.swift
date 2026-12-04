@@ -19,7 +19,7 @@ enum RecordListBuilder {
         let otherYearFormatter = DisplayDateFormat.formatter(.yearMonthDay, calendar: calendar, locale: locale)
 
         var buckets: [Date: [WorkoutRecord]] = [:]
-        for record in records {
+        for record in records where !record.isHealthLinkPending {
             guard let week = calendar.dateInterval(of: .weekOfYear, for: record.startedAt)?.start else { continue }
             buckets[week, default: []].append(record)
         }
@@ -75,7 +75,7 @@ enum RecordListBuilder {
                      includeStartTime: Bool = false) -> [RecordListRow]
     {
         let dayFormatter = DisplayDateFormat.formatter(.monthDayWeekday, calendar: calendar, locale: locale)
-        return records.map { record in
+        return records.filter { !$0.isHealthLinkPending }.map { record in
             let title = includeStartTime
                 ? DisplayDateFormat.dateAndTime(record.startedAt, dateTemplate: .monthDayWeekday, calendar: calendar, locale: locale)
                 : dayFormatter.string(from: record.startedAt)

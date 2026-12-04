@@ -17,14 +17,31 @@ struct WorkoutRecordImportTests {
         #expect(record.orderedSegments.first?.durationSeconds == 1800)
     }
 
-    /// 다른 앱 워크아웃에는 basal 샘플이 붙어 있지 않다. active 를 그대로 쓰는 편이
-    /// nil 보다 낫고 카드·요약이 빈칸을 피한다 (스펙 5절).
-    @Test("totalCalories 는 activeCalories 와 같다")
-    func totalCaloriesMirrorActive() {
+    @Test("활동 칼로리만 있으면 총 칼로리를 추정하지 않는다")
+    func activeCaloriesDoNotStandInForTotal() {
         let record = WorkoutRecord.make(from: ImportFixture.workout(activeCalories: 240))
 
         #expect(record.activeCalories == 240)
+        #expect(record.totalCalories == nil)
+    }
+
+    @Test func refreshingAFakeLegacyTotalRetainsTheStoredValueUntilARealTotalArrives() throws {
+        let context = try GrassFixture.makeContext()
+        let uuid = UUID()
+        let original = ImportFixture.workout(uuid: uuid, activeCalories: 240)
+        let record = WorkoutRecord.make(from: original)
+        record.totalCalories = 240
+        context.insert(record)
+        try context.save()
+        try context.applyImportedWorkouts([original])
         #expect(record.totalCalories == 240)
+        #expect(record.reportedTotalCalories == nil)
+        let refreshed = ImportedWorkout(uuid: uuid, kind: original.kind, startedAt: original.startedAt, endedAt: original.endedAt,
+                                        totalSeconds: original.totalSeconds, activeCalories: original.activeCalories,
+                                        averageHeartRate: nil, totalCalories: 280)
+        try context.applyImportedWorkouts([refreshed])
+        #expect(record.reportedTotalCalories == 280)
+        #expect(record.averageHeartRate == original.averageHeartRate)
     }
 
     @Test("출처는 healthKitImport 이고 UUID 가 보존된다")

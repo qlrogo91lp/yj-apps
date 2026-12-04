@@ -10,8 +10,8 @@ struct CopyLastWorkoutStickerIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         do {
-            let service = SessionPersistenceService()
-            service.configure(with: ModelContext(TennisCounterApp.modelContainer))
+            _ = try RalliAppStores.shared.open()
+            let service = SessionPersistenceService.shared
             guard let record = try service.fetchLatestEnded() else {
                 return .result(dialog: "shortcut_copy_sticker_empty")
             }

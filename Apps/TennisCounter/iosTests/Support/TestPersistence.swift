@@ -26,6 +26,8 @@ struct TestPersistence {
             for: Match.self,
             SetRecord.self,
             WorkoutSessionRecord.self,
+            MatchHealthRecord.self,
+            HiddenTennisWorkout.self,
             configurations: configuration
         )
         retainedContainers.append(container)
@@ -45,8 +47,10 @@ struct TestPersistence {
     private init(container: ModelContainer) {
         self.container = container
         matches = MatchPersistenceService()
-        matches.configure(with: ModelContext(container))
+        let local = ModelContext(container)
+        local.autosaveEnabled = false
+        matches.configure(with: ModelContext(container), health: local)
         sessions = SessionPersistenceService()
-        sessions.configure(with: ModelContext(container))
+        sessions.configure(with: local)
     }
 }

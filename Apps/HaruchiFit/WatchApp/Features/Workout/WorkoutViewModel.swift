@@ -238,7 +238,8 @@ final class WorkoutViewModel: ObservableObject {
                              activeCalories: result.caloriesBurned,
                              totalCalories: result.totalCaloriesBurned,
                              averageHeartRate: result.averageHeartRate,
-                             segments: segments.closed)
+                             segments: segments.closed,
+                             appRecordID: UUID())
     }
 
     /// 총 칼로리는 활동 + 휴식이다 (YJKit README).

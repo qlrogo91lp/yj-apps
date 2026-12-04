@@ -9,6 +9,8 @@ struct ContentView: View {
     }
 
     @EnvironmentObject private var alerts: AppAlertCenter
+    @EnvironmentObject private var backup: WorkoutBackupCoordinator
+    @EnvironmentObject private var sync: WorkoutSyncCoordinator
     @State private var tab: Tab = .home
 
     var body: some View {
@@ -26,6 +28,24 @@ struct ContentView: View {
                 .tag(Tab.statistics)
         }
         .tint(HaruchiPalette.accent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if tab == .records {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        backupLabel
+                        Spacer()
+                        Button("backup_sync_now") {
+                            Task { await backup.syncWhenActive { sync.protectedRecordID == nil } }
+                        }
+                    }
+                    Text("backup_local_note").foregroundStyle(.secondary)
+                }
+                .font(.footnote)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(HaruchiPalette.surface)
+            }
+        }
         .toolbarBackground(HaruchiPalette.surface, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .alert(alerts.current?.title ?? "",
@@ -38,6 +58,23 @@ struct ContentView: View {
             Text(alert.message)
         }
     }
+
+    @ViewBuilder private var backupLabel: some View {
+        switch backup.status {
+        case .waiting: Text("backup_waiting")
+        case .restoring: Text("backup_restoring")
+        case let .pending(count): Text("backup_pending \(count)")
+        case let .completed(date): Text("backup_completed \(date.formatted(date: .abbreviated, time: .shortened))")
+        case .unavailable: Text("backup_unavailable")
+        case .otherAccount: Text("backup_other_account")
+        case let .failed(count):
+            if let count {
+                Text("backup_failed_count \(count)")
+            } else {
+                Text("backup_failed")
+            }
+        }
+    }
 }
 
 #Preview {
@@ -46,6 +83,7 @@ struct ContentView: View {
     ContentView()
         .modelContainer(container)
         .environmentObject(WorkoutSyncCoordinator(context: ModelContext(container), alerts: alerts))
+        .environmentObject(WorkoutBackupCoordinator(context: ModelContext(container)))
         .environmentObject(alerts)
         .preferredColorScheme(.dark)
 }
@@ -53,8 +91,7 @@ struct ContentView: View {
 private enum ContentPreview {
     static let container: ModelContainer = {
         do {
-            return try ModelContainer(for: WorkoutRecord.self, Segment.self,
-                                      configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            return try WorkoutStorageMigration.open(inMemory: true)
         } catch {
             fatalError("미리보기 컨테이너를 만들지 못했다 — \(error)")
         }

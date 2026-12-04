@@ -7,7 +7,7 @@ import SwiftData
 /// 구간이 빠진다. 이 레코드는 워크아웃이 실제로 끝난 시점의 값이다.
 @Model
 final class WorkoutSessionRecord {
-    /// `Match.workoutSessionId` 와 잇는 키. CloudKit 요구사항상 optional.
+    /// `Match.workoutSessionId` 와 잇는 키. 구버전 기록을 위해 optional.
     var workoutSessionId: UUID?
     var startedAt: Date = Date()
     var endedAt: Date?
@@ -18,6 +18,11 @@ final class WorkoutSessionRecord {
     var averageHeartRate: Double?
     /// 건강 앱 기록과 잇는 키.
     var healthKitUUID: UUID?
+
+    /// Stable source row identity for retrying a legacy copy, including rows without a session ID.
+    var legacyKey: String?
+    /// Time-based links for imported workouts can be re-evaluated as CloudKit scores arrive.
+    var isHealthKitImport: Bool = false
 
     init() {}
 }

@@ -8,7 +8,8 @@ import HealthKit
 /// 안전한 폴백이다.
 struct WorkoutQueryAnchorStore {
     private let defaults: UserDefaults
-    private let key = "healthKitWorkoutAnchor"
+    /// 미러링을 끈 뒤 첫 동기화에서 건강 앱의 지원 운동 전체를 다시 확인한다.
+    private let key = "healthKitWorkoutAnchor.appBackupV1"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

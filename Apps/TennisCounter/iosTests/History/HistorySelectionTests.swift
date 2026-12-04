@@ -54,9 +54,12 @@ struct HistorySelectionTests {
         let base = Date(timeIntervalSince1970: 100_000)
         var expected: [UUID] = []
         for index in 0 ..< 25 {
-            let match = insertMatch(sessionId: sessionId, start: base.addingTimeInterval(Double(index * 60)), in: context)
+            let match = Match()
+            match.workoutSessionId = sessionId
+            match.startedAt = base.addingTimeInterval(Double(index * 60))
             match.workoutElapsedSeconds = (index + 1) * 60
             match.workoutCaloriesBurned = index == 0 ? 500 : 100
+            try persistence.matches.upsert(match)
             expected.append(match.id)
         }
         _ = insertMatch(sessionId: UUID(), start: base.addingTimeInterval(-3600), in: context)

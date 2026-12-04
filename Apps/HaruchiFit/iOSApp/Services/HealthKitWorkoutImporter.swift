@@ -44,7 +44,11 @@ nonisolated struct HealthKitWorkoutImporter {
                                               predicate: nil,
                                               anchor: anchor,
                                               limit: HKObjectQueryNoLimit)
-            { _, samples, _, newAnchor, _ in
+            { _, samples, _, newAnchor, error in
+                guard error == nil else {
+                    continuation.resume(returning: Batch(workouts: [], anchor: nil))
+                    return
+                }
                 // 세 번째 인자가 HKDeletedObject 다. **지금은 읽지 않고 버린다** — 건강 앱
                 // 삭제 반영은 3개 앱에 걸리는 문제라 YJKit 범위로 옮겼다 (스펙 4절).
                 let workouts = (samples as? [HKWorkout] ?? []).compactMap(Self.imported(from:))
@@ -61,6 +65,9 @@ nonisolated struct HealthKitWorkoutImporter {
 
         let calories = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?
             .sumQuantity()?.doubleValue(for: .kilocalorie())
+        let basal = workout.statistics(for: HKQuantityType(.basalEnergyBurned))?
+            .sumQuantity()?.doubleValue(for: .kilocalorie())
+        let total = calories.flatMap { active in basal.map { active + $0 } }
         // 없으면 없는 대로 둔다. 워크아웃마다 HKStatisticsQuery 를 하나씩 돌리면 첫
         // 동기화에서 쿼리가 수백 개가 되고, 심박은 참고 표시값이다 (스펙 5절 · D5).
         let heartRate = workout.statistics(for: HKQuantityType(.heartRate))?
@@ -72,6 +79,7 @@ nonisolated struct HealthKitWorkoutImporter {
                                endedAt: workout.endDate,
                                totalSeconds: Int(workout.duration.rounded()),
                                activeCalories: calories,
-                               averageHeartRate: heartRate)
+                               averageHeartRate: heartRate,
+                               totalCalories: total)
     }
 }

@@ -337,7 +337,26 @@ jobs:
         run: |
           xcodebuild -workspace "$WORKSPACE" -scheme "HaruchiFitWatchTests" \
             -destination "id=${{ steps.sim.outputs.watch }}" \
+            -resultBundlePath "$RUNNER_TEMP/HaruchiFitWatchTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO -quiet test
+
+      - name: 실패한 워치 테스트 결과 수집
+        if: failure()
+        run: |
+          result="$RUNNER_TEMP/HaruchiFitWatchTests.xcresult"
+          if [[ -d "$result" ]]; then
+            ditto -c -k --keepParent "$result" "$RUNNER_TEMP/HaruchiFitWatchTests.zip"
+            xcrun xcresulttool get test-results summary --path "$result"
+          fi
+
+      - name: 워치 테스트 진단 결과 보관
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HaruchiFitWatchTests
+          path: ${{ runner.temp }}/HaruchiFitWatchTests.zip
+          retention-days: 1
+          if-no-files-found: ignore
 
       - name: 컴플리케이션 빌드
         run: |

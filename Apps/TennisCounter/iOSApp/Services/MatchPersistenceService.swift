@@ -29,32 +29,53 @@ final class MatchPersistenceService: MatchUpserting {
     static let shared = MatchPersistenceService()
 
     private var store: PersistenceService<Match>?
+    private var health: ModelContext?
 
     /// 앱 코드는 `.shared`만 쓴다. 테스트는 자기 컨테이너에 묶인 인스턴스를 만든다 —
     /// 싱글턴을 갈아끼우면 병렬로 도는 다른 테스트가 해제된 컨텍스트를 건드린다.
     init() {}
 
-    func configure(with context: ModelContext) {
+    func configure(with context: ModelContext, health: ModelContext) {
+        self.health = health
         store = PersistenceService(context: context)
     }
 
     func fetchAll() throws -> [Match] {
         guard let store else { return [] }
-        return try store.fetchAll(sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+        return try hydrate(store.fetchAll(sortBy: [SortDescriptor(\.startedAt, order: .reverse)]))
     }
 
     /// 같은 경기의 기존 기록을 지우고 삽입한다 — 폰·워치 양쪽 저장 요청과 워치의 저장
     /// 재시도가 중복 레코드를 만들지 않게 하는 규칙. matchId가 없으면 그냥 삽입한다.
     /// workoutSessionId는 워크아웃 식별자라 키로 쓰면 같은 워크아웃의 다른 경기까지 지운다.
     func upsert(_ match: Match) throws {
-        guard let store else { throw PersistenceError.notConfigured }
+        guard let store, let health else { throw PersistenceError.notConfigured }
+        var stagedID: UUID?
+        var replaced: [Match] = []
         do {
+            if let mid = match.matchId {
+                replaced = try store.fetch(matching: #Predicate<Match> { $0.matchId == mid }, sortBy: [])
+            }
+            // Stage metrics under the incoming score row's ID first. Until the score commit,
+            // readers continue to resolve the previous row and its previous metrics.
+            let previousKeys = replaced.map(\.id)
+            let record = MatchHealthRecord(matchKey: match.id)
+            try record.merge(match, previous: healthRecords(for: previousKeys).first)
+            record.apply(to: match)
+            if MatchHealthRecord.hasMetrics(match) {
+                health.insert(record)
+                try health.save()
+                if !previousKeys.contains(match.id) { stagedID = match.id }
+            }
             if let mid = match.matchId {
                 try store.upsert(match, replacing: #Predicate<Match> { $0.matchId == mid })
             } else {
                 try store.upsert(match)
             }
+            try? removeHealth(for: previousKeys.filter { $0 != match.id })
         } catch {
+            health.rollback()
+            if let stagedID { try? removeHealth(for: [stagedID]) }
             throw PersistenceError.saveFailed(error)
         }
         NotificationCenter.default.post(name: .matchStoreDidChange, object: self)
@@ -74,6 +95,7 @@ final class MatchPersistenceService: MatchUpserting {
             for owned in try store.fetch(matching: #Predicate<Match> { $0.id == id }, sortBy: []) {
                 try store.delete(owned)
             }
+            try removeHealth(for: [id])
         } catch {
             throw PersistenceError.saveFailed(error)
         }
@@ -82,9 +104,49 @@ final class MatchPersistenceService: MatchUpserting {
     func fetchByWorkoutSession(_ sessionId: UUID) throws -> [Match] {
         guard let store else { return [] }
         let id = sessionId
-        return try store.fetch(
+        return try hydrate(store.fetch(
             matching: #Predicate<Match> { $0.workoutSessionId == id },
             sortBy: [SortDescriptor(\.startedAt)]
-        )
+        ))
+    }
+
+    func hydrate(_ matches: [Match]) throws -> [Match] {
+        let byID = try Dictionary(grouping: healthRecords(for: matches.map(\.id)), by: \.matchKey)
+        for match in matches {
+            byID[match.id]?.first?.apply(to: match)
+        }
+        return matches
+    }
+
+    /// Re-check the score after asynchronous HealthKit reads (the user may have deleted it).
+    func restore(id: UUID, from workout: UUID, metrics: TennisSegmentMetrics) throws {
+        guard let store, let health,
+              metrics.active != nil || metrics.total != nil || metrics.heart != nil,
+              try !(store.fetch(matching: #Predicate<Match> { $0.id == id }, sortBy: [])).isEmpty else { return }
+        let record = try healthRecords(for: [id]).first ?? MatchHealthRecord(matchKey: id)
+        if record.restoredFrom != workout { record.restoredFrom = workout }
+        if record.caloriesBurned == nil, let active = metrics.active { record.restoredActive = active }
+        if record.totalCaloriesBurned == nil, let total = metrics.total { record.restoredTotal = total }
+        if record.averageHeartRate == nil, let heart = metrics.heart { record.restoredHeart = heart }
+        if record.modelContext == nil { health.insert(record) }
+        guard health.hasChanges else { return }
+        do { try health.save() } catch {
+            health.rollback()
+            throw error
+        }
+        NotificationCenter.default.post(name: .matchStoreDidChange, object: self)
+    }
+
+    private func healthRecords(for ids: [UUID]) throws -> [MatchHealthRecord] {
+        guard !ids.isEmpty, let health else { return [] }
+        return try health.fetch(FetchDescriptor(predicate: #Predicate<MatchHealthRecord> { ids.contains($0.matchKey) }))
+    }
+
+    private func removeHealth(for ids: [UUID]) throws {
+        guard let health, !ids.isEmpty else { return }
+        for record in try healthRecords(for: ids) {
+            health.delete(record)
+        }
+        try health.save()
     }
 }

@@ -2,14 +2,31 @@ import Foundation
 import SwiftData
 
 extension ModelContext {
-    /// 앱 저장소에서만 지운다 — 건강 앱의 워크아웃은 남는다 (기록 목록 플랜 "결정").
-    /// 구간은 `deleteRule: .cascade` 로 함께 지워진다. 실패하면 되돌리고 false.
-    ///
-    /// 기록 탭과 홈이 같이 쓴다 — 두 곳에서 따로 지우면 실패 처리가 갈린다.
+    /// Delete from the app store and retain a durable tombstone. HealthKit is read-only here.
     @discardableResult
     func deleteRecord(_ record: WorkoutRecord) -> Bool {
-        delete(record)
         do {
+            let uuid = record.healthKitUUID
+            let appID = record.appRecordID ?? UUID()
+            let state = try workoutBackupState()
+            let name = record.backupLink ?? uuid.flatMap { state?.healthLink(for: $0) } ?? Self.appBackupName(appID)
+            let entry: WorkoutBackupEntry
+            if let existing = try workoutBackupEntry(named: name) {
+                entry = existing
+            } else {
+                entry = WorkoutBackupEntry(name: name, localHealthID: uuid)
+                insert(entry)
+            }
+            entry.hasDeletionMarker = true
+            entry.localHealthID = uuid ?? entry.localHealthID
+            let matches = FetchDescriptor<WorkoutRecord>(predicate: #Predicate {
+                (uuid != nil && $0.healthKitUUID == uuid) || $0.backupLink == name
+            })
+            let related = try fetch(matches)
+            for other in related where other !== record {
+                delete(other)
+            }
+            delete(record)
             try save()
             return true
         } catch {

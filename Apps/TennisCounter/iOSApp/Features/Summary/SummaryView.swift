@@ -2,10 +2,36 @@ import SwiftData
 import SwiftUI
 
 struct SummaryView: View {
+    let healthContainer: ModelContainer
     var onShowHistory: () -> Void = {}
-    @StateObject private var viewModel = SummaryViewModel()
-    @Query(sort: \Match.startedAt, order: .reverse) private var matches: [Match]
+    @Query(sort: \Match.startedAt, order: .reverse) private var scores: [Match]
+
+    var body: some View {
+        SummaryHealth(scores: scores, onShowHistory: onShowHistory)
+            .modelContainer(healthContainer)
+    }
+}
+
+private struct SummaryHealth: View {
+    let scores: [Match]
+    let onShowHistory: () -> Void
+    @Query private var health: [MatchHealthRecord]
     @Query private var records: [WorkoutSessionRecord]
+
+    var body: some View {
+        let byID = Dictionary(grouping: health, by: \.matchKey)
+        for match in scores {
+            byID[match.id]?.first?.apply(to: match)
+        }
+        return SummaryContent(matches: scores, records: records, onShowHistory: onShowHistory)
+    }
+}
+
+private struct SummaryContent: View {
+    let matches: [Match]
+    let records: [WorkoutSessionRecord]
+    let onShowHistory: () -> Void
+    @StateObject private var viewModel = SummaryViewModel()
 
     private var sessions: [MatchSessionGroup] {
         viewModel.selectedPeriodSessions(from: matches, records: records)

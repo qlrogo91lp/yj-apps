@@ -25,19 +25,19 @@ extension WorkoutRecord {
 
     /// 워치가 같은 워크아웃을 다시 보내면 사용자 편집값은 남기고 운동 데이터만 제자리에서 갱신한다.
     /// 객체를 교체하지 않아 열려 있는 상세 시트와 목록이 같은 영속 ID를 계속 본다.
-    func updateWorkoutData(from message: WorkoutRecordMessage, in context: ModelContext) {
-        let replacedSegments = segments ?? []
-        healthKitUUID = message.healthKitUUID
-        startedAt = message.startedAt
-        endedAt = message.endedAt
-        totalSeconds = message.totalSeconds
+    @MainActor func updateWorkoutData(from message: WorkoutRecordMessage, in context: ModelContext) {
+        updateHealthMetrics(from: message)
+        // 기존 워치 기록에 구간이 빠진 재전송은 지표만 갱신한다.
+        guard !message.segments.isEmpty || source == .healthKitImport else { return }
+        WorkoutBackupPayload.Workout(message).apply(to: self, in: context)
+    }
+
+    func updateHealthMetrics(from message: WorkoutRecordMessage) {
+        healthKitUUID = message.healthKitUUID ?? healthKitUUID
         activeCalories = message.activeCalories
         totalCalories = message.totalCalories
-        averageHeartRate = message.averageHeartRate
-        source = .watch
-        segments = message.segments.map {
-            Segment(kind: $0.kind, startOffset: $0.startOffset, durationSeconds: $0.durationSeconds)
-        }
-        replacedSegments.forEach(context.delete)
+        hasConfirmedHealthTotal = true
+        averageHeartRate = message.averageHeartRate ?? averageHeartRate
+
     }
 }

@@ -2,37 +2,78 @@ import Foundation
 import SwiftData
 
 extension ModelContext {
-    /// 워치가 보낸 기록을 저장한다. 폰이 메시지를 받는 즉시 부르며, 화면과 무관하다.
-    ///
-    /// CloudKit 이 `.unique` 를 막으므로 **중복 방지는 여기 책임이다** (아키텍처 3절).
-    /// `healthKitUUID` 가 있으면 그 키로 기존 기록을 찾아 제자리에서 갱신하고(부위·메모·영속 ID 유지),
-    /// 없으면 그냥 추가한다 — 키가 없는 기록끼리는 구분할 방법이 없어 중복 검사를 걸 수 없다.
-    /// 큐 배달이 늦으면 건강 앱 import 가 같은 UUID 의 근력 기록을 먼저 만들 수 있는데, 이 경우도
-    /// 제자리 갱신이 워치 기록으로 바로잡는다.
-    ///
-    /// 실패하면 던진다. `rollback()` 은 알림과 묶여 있어 호출부가 한다.
+    /// WatchConnectivity can deliver a saved workout after either HealthKit or a backup restore.
     func saveWatchRecord(_ message: WorkoutRecordMessage) throws {
-        if let uuid = message.healthKitUUID {
-            let matching = FetchDescriptor<WorkoutRecord>(predicate: #Predicate { $0.healthKitUUID == uuid })
-            // 열린 상세 시트가 이 객체를 잡고 있으므로 지우고 새로 넣으면 안 된다.
-            if let existing = try fetch(matching).first {
+        let state = try workoutBackupState()
+        let uuid = message.healthKitUUID
+        let id = message.appRecordID
+        let link = uuid.flatMap { state?.healthLink(for: $0) } ?? id.map(Self.appBackupName)
+        guard try !isWorkoutDeleted(healthID: uuid, link: link) else { return }
+
+        let matching = FetchDescriptor<WorkoutRecord>(predicate: #Predicate {
+            (uuid != nil && $0.healthKitUUID == uuid)
+                || (link != nil && $0.backupLink == link)
+                || (id != nil && $0.appRecordID == id)
+        })
+        let records = try fetch(matching)
+        if let existing = Self.watchRecordToUpdate(in: records, with: message) {
+            // Keep the same object for any open detail view. An incomplete legacy resend
+            // cannot replace a restored timeline, and a different original remains available.
+            if existing.source == .watch, existing.backupLink != nil, !message.segments.isEmpty {
+                try mergeWatchTimeline(message, into: existing)
+            } else {
                 existing.updateWorkoutData(from: message, in: self)
-                try save()
-                return
+            }
+            existing.appRecordID = existing.appRecordID ?? id
+            existing.backupLink = link ?? existing.backupLink
+        } else {
+            let record = WorkoutRecord(healthKitUUID: uuid,
+                                       startedAt: message.startedAt,
+                                       endedAt: message.endedAt,
+                                       totalSeconds: message.totalSeconds,
+                                       activeCalories: message.activeCalories,
+                                       totalCalories: message.totalCalories,
+                                       averageHeartRate: message.averageHeartRate,
+                                       source: .watch)
+            record.appRecordID = id ?? UUID()
+            record.backupLink = uuid == nil ? record.appRecordID.map(Self.appBackupName) : link
+            record.segments = message.segments.enumerated().map { index, segment in
+                Segment(kind: segment.kind, startOffset: segment.startOffset, durationSeconds: segment.durationSeconds, position: index)
+            }
+            insert(record)
+        }
+        try save()
+    }
+
+    private func mergeWatchTimeline(_ message: WorkoutRecordMessage, into record: WorkoutRecord) throws {
+        record.updateHealthMetrics(from: message)
+        let current = WorkoutBackupPayload.Workout(record)
+        let incoming = WorkoutBackupPayload.Workout(message)
+        guard current != incoming else { return }
+        let alternates = try record.backupAlternates.map {
+            try JSONDecoder().decode([WorkoutBackupPayload.Workout].self, from: $0)
+        }
+        let merged = WorkoutBackupPayload.merge(base: nil, local: .init(workout: current, alternateWorkouts: alternates),
+                                                remote: .init(workout: incoming))
+        merged.workout?.apply(to: record, in: self)
+        record.backupAlternates = try merged.alternateWorkouts.map { try JSONEncoder().encode($0) }
+    }
+
+    private static func watchRecordToUpdate(in records: [WorkoutRecord],
+                                            with message: WorkoutRecordMessage) -> WorkoutRecord?
+    {
+        let originals = records.filter { $0.source == .watch }
+        if originals.count == 1 { return originals.first }
+
+        // Mirrored legacy copies can contain different originals. Update just the matching one.
+        if !originals.isEmpty {
+            if message.segments.isEmpty { return originals.first }
+            return originals.first { record in
+                record.orderedSegments.elementsEqual(message.segments) {
+                    $0.kind == $1.kind && $0.startOffset == $1.startOffset && $0.durationSeconds == $1.durationSeconds
+                }
             }
         }
-        let record = WorkoutRecord(healthKitUUID: message.healthKitUUID,
-                                   startedAt: message.startedAt,
-                                   endedAt: message.endedAt,
-                                   totalSeconds: message.totalSeconds,
-                                   activeCalories: message.activeCalories,
-                                   totalCalories: message.totalCalories,
-                                   averageHeartRate: message.averageHeartRate,
-                                   source: .watch)
-        record.segments = message.segments.map {
-            Segment(kind: $0.kind, startOffset: $0.startOffset, durationSeconds: $0.durationSeconds)
-        }
-        insert(record)
-        try save()
+        return records.first { $0.source == .healthKitImport }
     }
 }

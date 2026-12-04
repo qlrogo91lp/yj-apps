@@ -33,28 +33,31 @@ struct RecordDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading) {
-                        Text(viewModel.summary.dateTitle).font(.title3.bold())
-                        Text(viewModel.summary.timeRangeTitle).foregroundStyle(HaruchiPalette.dim)
+                if let summary = viewModel.summary, let shareContent = viewModel.shareContent {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading) {
+                            Text(summary.dateTitle).font(.title3.bold())
+                            Text(summary.timeRangeTitle).foregroundStyle(HaruchiPalette.dim)
+                        }
+                        Spacer()
+                        RecordShareButton(content: shareContent)
                     }
-                    Spacer()
-                    RecordShareButton(content: viewModel.shareContent)
-                }
-                HStack { stat(viewModel.summary.durationText, Text("detail_total_time")); stat(
-                    viewModel.summary.caloriesText,
-                    Text(verbatim: "kcal")
-                ); stat(
-                    viewModel.summary.heartRateText,
-                    Text("detail_avg_heart_rate")
-                ) }
-                if !viewModel.summary.spans
-                    .isEmpty
-                {
-                    VStack(alignment: .leading) {
-                        Text("detail_composition"); SegmentTimelineBar(spans: viewModel.summary.spans)
-                        if !viewModel.summary.compositionChips.isEmpty { CompositionCaption(chips: viewModel.summary.compositionChips) }
+                    HStack {
+                        stat(summary.durationText, Text("detail_total_time"))
+                        stat(summary.caloriesText, Text(verbatim: "kcal"))
+                        stat(summary.heartRateText, Text("detail_avg_heart_rate"))
                     }
+                    if !summary.spans.isEmpty {
+                        VStack(alignment: .leading) {
+                            Text("detail_composition")
+                            SegmentTimelineBar(spans: summary.spans)
+                            if !summary.compositionChips.isEmpty { CompositionCaption(chips: summary.compositionChips) }
+                        }
+                    }
+                    alternativeRecords
+                } else {
+                    Text("records_pending_health").font(.title3.bold())
+                    Text("records_pending_health_note").foregroundStyle(HaruchiPalette.dim)
                 }
                 Divider().overlay(HaruchiPalette.line)
                 VStack(alignment: .leading) {
@@ -98,6 +101,33 @@ struct RecordDetailView: View {
                 role: .cancel
             ) {}
         } message: { Text($0.message) }
+    }
+
+    @ViewBuilder private var alternativeRecords: some View {
+        if !viewModel.alternativeWorkouts.isEmpty {
+            DisclosureGroup("detail_alternative_workouts") {
+                ForEach(Array(viewModel.alternativeWorkouts.enumerated()), id: \.offset) { _, workout in
+                    VStack(alignment: .leading, spacing: 6) {
+                        let end = workout.endedAt ?? workout.startedAt.addingTimeInterval(TimeInterval(workout.totalSeconds))
+                        Text(workout.startedAt.formatted(date: .abbreviated, time: .omitted)).font(.subheadline.bold())
+                        Text(DisplayDateFormat.timeRange(from: workout.startedAt, to: end, calendar: .current, locale: .current))
+                        Text(duration(workout.totalSeconds))
+                        ForEach(Array(workout.segments.enumerated()), id: \.offset) { _, interval in
+                            let title = SegmentKind(rawValue: interval.kindRaw)?.title ?? interval.kindRaw
+                            Text(verbatim: "\(title) · \(duration(interval.durationSeconds))")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+                    .font(.subheadline)
+                    .foregroundStyle(HaruchiPalette.dim)
+                }
+            }
+        }
+    }
+
+    private func duration(_ seconds: Int) -> String {
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
     }
 
     private func stat(_ value: String,
