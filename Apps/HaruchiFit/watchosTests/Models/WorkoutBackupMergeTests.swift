@@ -143,8 +143,22 @@ struct WorkoutBackupMergeTests {
         #expect(record.memo == nil)
     }
 
-    @Test func deletionWinsAgainstDelayedEditsAndWatchAndHealthReplay() throws {
-        let context = try GrassFixture.makeContext()
+    @Test(arguments: [false, true])
+    func deletionWinsAgainstDelayedEditsAndWatchAndHealthReplay(onDisk: Bool) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var containers: [ModelContainer] = []
+        defer { withExtendedLifetime(containers) {} }
+        func makeContext(_ name: String) throws -> ModelContext {
+            if onDisk {
+                let container = try WorkoutStorageMigration.open(url: directory.appendingPathComponent(name))
+                containers.append(container)
+                return container.mainContext
+            }
+            return try GrassFixture.makeContext()
+        }
+        let context = try makeContext("source.store")
         let state = fixtureState(in: context)
         let uuid = UUID()
         let watch = watchMessage(uuid: uuid)
@@ -153,14 +167,23 @@ struct WorkoutBackupMergeTests {
         let original = try context.pendingWorkoutBackup()
         let record = try #require(context.fetch(FetchDescriptor<WorkoutRecord>()).first)
         #expect(context.deleteRecord(record))
+        let marker = try #require(context.fetch(FetchDescriptor<WorkoutBackupEntry>()).first)
+        #expect(marker.name == original.first?.name)
+        #expect(marker.isDeleted)
+        #expect(!marker.serverDeleted)
+        #expect(try context.fetch(FetchDescriptor<WorkoutRecord>()).isEmpty)
+        let beforeReplay = try context.pendingWorkoutBackup()
+        #expect(beforeReplay.count == 1)
         try context.applyWorkoutBackupPage(original)
         try context.save()
         let deletion = try context.pendingWorkoutBackup()
-        #expect(deletion.count == 1 && deletion.first?.payload == nil)
+        #expect(marker.isDeleted)
+        #expect(deletion.count == 1)
+        #expect(deletion.first?.payload == nil)
         try context.acknowledgeWorkoutBackup(deletion)
         #expect(try context.pendingWorkoutBackup().isEmpty)
 
-        let fresh = try GrassFixture.makeContext()
+        let fresh = try makeContext("restored.store")
         try fresh.prepareWorkoutBackup(using: fixtureState(in: fresh))
         try fresh.applyWorkoutBackupPage(deletion)
         try fresh.save()
