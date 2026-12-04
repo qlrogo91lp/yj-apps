@@ -23,7 +23,7 @@ extension ModelContext {
         guard healthID != nil || link != nil else { return false }
         let name = link ?? ""
         let query = FetchDescriptor<WorkoutBackupEntry>(predicate: #Predicate {
-            $0.isDeleted && ((healthID != nil && $0.localHealthID == healthID) || $0.name == name)
+            $0.hasDeletionMarker && ((healthID != nil && $0.localHealthID == healthID) || $0.name == name)
         })
         return try fetchCount(query) > 0
     }
@@ -53,7 +53,7 @@ extension ModelContext {
         let names = Set(index.records.keys).union(index.entries.keys)
         return try names.sorted().compactMap { name in
             let entry = index.entries[name]
-            if entry?.isDeleted == true {
+            if entry?.hasDeletionMarker == true {
                 return entry?.serverDeleted == true ? nil : WorkoutBackupChange(name: name, payload: nil,
                                                                                 systemFields: entry?.systemFields)
             }
@@ -94,7 +94,7 @@ extension ModelContext {
 
             if let remote = change.payload {
                 entry.serverDeleted = false
-                if !entry.isDeleted {
+                if !entry.hasDeletionMarker {
                     let attempted = try entry.attemptedPayload.map { try JSONDecoder().decode(WorkoutBackupPayload.self, from: $0) }
                     let base = try entry.base()
                     let local = try index.payload(for: name, keepingEmptyAnnotation: base != nil || attempted != nil)
@@ -105,7 +105,7 @@ extension ModelContext {
                 }
                 entry.serverPayload = try JSONEncoder().encode(remote)
             } else {
-                entry.isDeleted = true
+                entry.hasDeletionMarker = true
                 entry.serverDeleted = true
                 entry.serverPayload = nil
                 records.forEach(delete)

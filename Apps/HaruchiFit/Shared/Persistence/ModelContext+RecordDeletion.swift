@@ -17,7 +17,7 @@ extension ModelContext {
                 entry = WorkoutBackupEntry(name: name, localHealthID: uuid)
                 insert(entry)
             }
-            entry.isDeleted = true
+            entry.hasDeletionMarker = true
             entry.localHealthID = uuid ?? entry.localHealthID
             let matches = FetchDescriptor<WorkoutRecord>(predicate: #Predicate {
                 (uuid != nil && $0.healthKitUUID == uuid) || $0.backupLink == name

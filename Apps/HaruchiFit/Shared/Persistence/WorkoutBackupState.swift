@@ -32,7 +32,7 @@ final class WorkoutBackupState {
 final class WorkoutBackupEntry {
     var name: String
     var localHealthID: UUID?
-    var isDeleted = false
+    @Attribute(originalName: "isDeleted") var hasDeletionMarker = false
     var serverDeleted = false
     var serverPayload: Data?
     var systemFields: Data?

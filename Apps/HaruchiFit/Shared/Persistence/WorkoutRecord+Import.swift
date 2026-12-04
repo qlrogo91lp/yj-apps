@@ -47,7 +47,7 @@ extension ModelContext {
         let existing = try fetch(FetchDescriptor<WorkoutRecord>())
         let byUUID = Dictionary(grouping: existing, by: \.healthKitUUID)
         let byLink = Dictionary(grouping: existing, by: \.backupLink)
-        let tombstones = try fetch(FetchDescriptor<WorkoutBackupEntry>(predicate: #Predicate { $0.isDeleted }))
+        let tombstones = try fetch(FetchDescriptor<WorkoutBackupEntry>(predicate: #Predicate { $0.hasDeletionMarker }))
         let deletedIDs = Set(tombstones.compactMap(\.localHealthID))
         let deletedLinks = Set(tombstones.map(\.name))
         for workout in WorkoutImportPlanner.inserts(from: workouts, existing: deletedIDs) {
