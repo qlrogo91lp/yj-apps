@@ -19,7 +19,12 @@ enum GrassFixture {
     private static var retainedContainers: [ModelContainer] = []
 
     static func makeContext() throws -> ModelContext {
-        let container = try WorkoutStorageMigration.open(inMemory: true)
+        let schema = WorkoutStorageMigration.schema
+        let configuration = ModelConfiguration(UUID().uuidString,
+                                               schema: schema,
+                                               isStoredInMemoryOnly: true,
+                                               cloudKitDatabase: .none)
+        let container = try ModelContainer(for: schema, configurations: configuration)
         retainedContainers.append(container)
         return ModelContext(container)
     }
