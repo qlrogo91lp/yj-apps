@@ -25,6 +25,7 @@
 
         @State private var shared: SharedFile?
         @State private var showCopied = false
+        @State private var showShortcutHint = false
 
         /// `accessory` 는 머리줄 아래 자리에 앱이 채우는 뷰다. 넘기면 카드가 그 자리만큼 높아지고(크기는 하나로 고정),
         /// `nil` 이면 자리 없는 기본 카드다. 패키지는 안에 무엇을 그리는지 모른다 — 종목별 정보는 앱이 그린다.
@@ -64,6 +65,7 @@
             }
             .modifier(ShareButtonBackground(appearance: appearance))
             .sheet(item: $shared) { ShareSheet(fileURL: $0.url) }
+            .sheet(isPresented: $showShortcutHint) { StickerShortcutHintSheet() }
             .alert(String(localized: "share_copied_title", bundle: .module), isPresented: $showCopied) {
                 Button(String(localized: "share_copied_ok", bundle: .module)) {}
             } message: {
@@ -92,7 +94,11 @@
         private func copySticker() {
             guard WorkoutShareExport.copySticker(result: result, header: header, style: style,
                                                   accessory: accessory) else { return }
-            showCopied = true
+            if StickerShortcutHint().recordPresentationIfEligible() {
+                showShortcutHint = true
+            } else {
+                showCopied = true
+            }
         }
     }
 

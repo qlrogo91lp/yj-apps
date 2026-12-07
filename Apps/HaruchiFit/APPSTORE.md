@@ -7,7 +7,7 @@
 - App Store: https://apps.apple.com/app/id6824680383
 - 리뷰 작성: https://apps.apple.com/app/id6824680383?action=write-review
 
-출시 노트는 1.0.1 용으로 2026-11-16 에 갱신했다. 스크린샷 캡션은 맨 아래 절에 있다.
+출시 노트는 1.1.0 용으로 2026-12-07 에 갱신했다. 스크린샷 캡션은 맨 아래 절에 있다.
 
 ## 이름 (30자)
 
@@ -156,15 +156,17 @@ Made for people who go to the gym a few times a week and want to keep it simple.
 ### ko
 
 ```
-• 운동 종료 중 중복 입력을 방지하고 진행 상태를 표시해요.
-• 손목을 내린 동안에도 운동 시간이 더 일관되게 표시되도록 개선했어요.
+• 운동 기록을 iCloud에 백업해요. 새 iPhone이나 앱을 다시 설치해도 같은 Apple 계정이면 기록과 메모가 돌아와요.
+• 단축어 앱과 Siri에서 마지막 운동 스티커를 바로 복사할 수 있어요.
+• 같은 운동이 두 번 기록되던 문제를 정리했어요.
 ```
 
 ### en-US
 
 ```
-• Prevented duplicate actions while ending a workout and added a progress indicator.
-• Improved workout time display consistency while your wrist is lowered.
+• Your workout records are now backed up to iCloud. On a new iPhone or after reinstalling, sign in with the same Apple Account to get your records and notes back.
+• Copy your last workout sticker right from the Shortcuts app or Siri.
+• Fixed workouts that were sometimes recorded twice.
 ```
 
 ## 스크린샷 캡션

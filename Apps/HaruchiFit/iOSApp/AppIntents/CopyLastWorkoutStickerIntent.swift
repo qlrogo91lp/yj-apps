@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftData
+import WorkoutShareUI
 
 struct CopyLastWorkoutStickerIntent: AppIntent {
     static let title: LocalizedStringResource = "shortcut_copy_sticker_title"
@@ -9,6 +10,7 @@ struct CopyLastWorkoutStickerIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        StickerShortcutHint().finish()
         do {
             let context = ModelContext(HaruchiFitApp.modelContainer)
             let records = try context.fetch(FetchDescriptor<WorkoutRecord>())
