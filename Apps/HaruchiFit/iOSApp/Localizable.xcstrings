@@ -1,18 +1,18 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "backup_completed %@" : {
+    "backup_last_completed %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud backup complete · %@"
+            "value" : "Last iCloud backup · %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud 백업 완료 · %@"
+            "value" : "마지막 iCloud 백업 · %@"
           }
         }
       }
@@ -97,18 +97,50 @@
         }
       }
     },
-    "backup_restoring" : {
+    "backup_checking" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checking for backed-up records…"
+            "value" : "Checking iCloud records…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "백업된 기록 확인 중…"
+            "value" : "iCloud 기록 확인 중…"
+          }
+        }
+      }
+    },
+    "backup_retry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재시도"
+          }
+        }
+      }
+    },
+    "backup_retry_at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry after %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 이후 재시도"
           }
         }
       }
@@ -125,6 +157,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화"
+          }
+        }
+      }
+    },
+    "backup_checked %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking iCloud · %lld checked"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 기록 확인 중 · %lld건 확인"
+          }
+        }
+      }
+    },
+    "backup_count %lld %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld건"
+          }
+        }
+      }
+    },
+    "backup_uploading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backing up workouts"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "운동 기록 백업 중"
           }
         }
       }
