@@ -36,18 +36,23 @@ struct CalendarView: View {
         // 캘린더는 고정, 스크롤은 아래 SessionList 가 갖는다 — 바깥을 ScrollView 로
         // 감싸면 List 와 중첩돼 높이가 무너진다.
         VStack(spacing: 0) {
-            MonthHeader(
-                displayedMonth: currentMonth,
-                onPrevious: onPrevious,
-                onNext: onNext
-            )
-            WeekdayLabels()
-            CalendarGrid(
-                matches: matches,
-                workoutDays: Set(records.map { Calendar.current.startOfDay(for: $0.startedAt) }),
-                displayedMonth: currentMonth,
-                selectedDate: $selectedDate
-            )
+            // 좌우 여백은 캘린더에만 준다. 아래 카드는 SessionList 의 행 여백을 그대로 써야
+            // 목록 화면 카드와 폭이 같다 — 겹치면 카드가 좁아져 운동 시간이 두 줄로 넘어간다.
+            VStack(spacing: 0) {
+                MonthHeader(
+                    displayedMonth: currentMonth,
+                    onPrevious: onPrevious,
+                    onNext: onNext
+                )
+                WeekdayLabels()
+                CalendarGrid(
+                    matches: matches,
+                    workoutDays: Set(records.map { Calendar.current.startOfDay(for: $0.startedAt) }),
+                    displayedMonth: currentMonth,
+                    selectedDate: $selectedDate
+                )
+            }
+            .padding(.horizontal)
             .padding(.bottom, 8)
 
             if daySessions.isEmpty {

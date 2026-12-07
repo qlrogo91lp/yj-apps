@@ -39,7 +39,6 @@ struct HistoryView: View {
                         onSelect: { selectedSession = viewModel.sessionForDetail($0) },
                         onDelete: { pendingDelete = $0 }
                     )
-                    .padding(.horizontal)
                 }
             }
             .navigationTitle(String(localized: "history_title"))
@@ -71,16 +70,17 @@ struct HistoryView: View {
                     SessionDetailView(session: selectedSession)
                 }
             }
-            .confirmationDialog(
+            // iOS 26 의 confirmationDialog 는 붙은 뷰를 가리키는 말풍선이 되어 엉뚱한 곳에 뜨고 취소도 숨는다.
+            // 되돌릴 수 없는 삭제라 가운데 alert 로 취소·삭제를 나란히 보인다.
+            .alert(
                 String(localized: "history_delete_confirm_title"),
-                isPresented: .init(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                titleVisibility: .visible
+                isPresented: .init(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
             ) {
+                Button(String(localized: "btn_cancel"), role: .cancel) { pendingDelete = nil }
                 Button(String(localized: "btn_delete"), role: .destructive) {
                     if let session = pendingDelete { viewModel.delete(session) }
                     pendingDelete = nil
                 }
-                Button(String(localized: "btn_cancel"), role: .cancel) { pendingDelete = nil }
             } message: {
                 Text(String(localized: "history_delete_confirm_message"))
             }
