@@ -4,6 +4,8 @@
 "share_copied_title" = "Sticker Copied";
 "share_copied_message" = "In Instagram Stories, pick a photo, then press and hold the screen and tap Paste.";
 "share_copied_ok" = "OK";
+"share_sticker_shortcut_hint" = "Next time, copy your last workout sticker in one tap with Shortcuts.";
+"share_sticker_shortcut_new" = "New";
 "share_metric_duration" = "Workout Time";
 "share_metric_calories" = "Active Calories";
 "share_metric_total_calories" = "Total Calories";

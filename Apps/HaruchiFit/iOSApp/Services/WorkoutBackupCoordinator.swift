@@ -6,22 +6,27 @@ import SwiftData
 @MainActor
 final class WorkoutBackupCoordinator: ObservableObject {
     enum Status: Equatable {
-        case waiting, restoring, pending(Int), completed(Date), unavailable, otherAccount, failed(Int?)
+        case waiting, checking(Int), uploading(confirmed: Int, total: Int), pending(Int), completed(Date), unavailable, otherAccount, failed(Int?)
+
+        var isCompleted: Bool {
+            if case .completed = self { return true }
+            return false
+        }
     }
 
     @Published private(set) var status: Status = .waiting
+    @Published private(set) var isRunning = false
+    private(set) var retryAfter: Date?
     private let context: ModelContext
     private let cloud = WorkoutBackupCloudStore()
-    private var isRunning = false
     private var revision = 0
-    private var retryAfter: Date?
 
     init(context: ModelContext) {
         self.context = context
     }
 
     func localDidSave() -> Bool {
-        if case .completed = status { status = .waiting }
+        if status.isCompleted { status = .waiting }
         return !isRunning
     }
 
@@ -33,7 +38,9 @@ final class WorkoutBackupCoordinator: ObservableObject {
 
     func syncWhenActive(canApplyRemote: () -> Bool) async {
         guard !isRunning, canApplyRemote(), retryAfter.map({ $0 <= Date() }) ?? true else { return }
+        status = .checking(0)
         isRunning = true
+        retryAfter = nil
         defer { isRunning = false }
         let revision = revision
 
@@ -41,7 +48,6 @@ final class WorkoutBackupCoordinator: ObservableObject {
             let account = try await cloud.account()
             try checkCurrent(revision)
             let state = try context.bindWorkoutBackup(to: account)
-            if state.lastCompleted == nil { status = .restoring }
             let identity = try await cloud.identity(for: account, existingKey: state.linkKey)
             try checkCurrent(revision)
             if state.linkKey == nil {
@@ -56,7 +62,6 @@ final class WorkoutBackupCoordinator: ObservableObject {
             guard canApplyRemote() else { throw CancellationError() }
             try context.consolidateWorkoutBackupDuplicates()
             let pending = try context.pendingWorkoutBackup()
-            if !pending.isEmpty { status = .pending(pending.count) }
 
             try await push(pending, identity: identity, account: account, revision: revision)
 
@@ -78,6 +83,9 @@ final class WorkoutBackupCoordinator: ObservableObject {
 
     private func push(_ pending: [WorkoutBackupChange], identity: CKRecord, account: String, revision: Int) async throws {
         var identity = identity
+        guard !pending.isEmpty else { return }
+        var confirmed = 0
+        status = .uploading(confirmed: confirmed, total: pending.count)
         var offset = 0
         let batchSize = 20
         var count = batchSize
@@ -93,6 +101,8 @@ final class WorkoutBackupCoordinator: ObservableObject {
                 try await cloud.verifyAccount(account)
                 try checkCurrent(revision)
                 try context.acknowledgeWorkoutBackup(result.1)
+                confirmed += result.1.count
+                status = .uploading(confirmed: confirmed, total: pending.count)
                 identity = result.0
             } catch let error as CKError where [.limitExceeded, .assetFileNotFound, .assetFileModified].contains(error.code) {
                 // Isolate a rejected asset or oversized request and keep processing the other records.
@@ -109,6 +119,7 @@ final class WorkoutBackupCoordinator: ObservableObject {
     }
 
     private func pull(state: WorkoutBackupState, revision: Int, canApplyRemote: () -> Bool) async throws {
+        var checked = 0
         var more: Bool
         var token = state.pullToken.flatMap {
             try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0)
@@ -118,6 +129,8 @@ final class WorkoutBackupCoordinator: ObservableObject {
             do {
                 page = try await cloud.pull(since: token)
             } catch let error as CKError where error.code == .changeTokenExpired && token != nil {
+                checked = 0
+                status = .checking(0)
                 token = nil
                 more = true
                 continue
@@ -130,6 +143,8 @@ final class WorkoutBackupCoordinator: ObservableObject {
             let data = try NSKeyedArchiver.archivedData(withRootObject: page.token, requiringSecureCoding: true)
             state.pullToken = data
             try context.save()
+            checked += page.changes.count
+            status = .checking(checked)
             token = page.token
             more = page.moreComing
         } while more
