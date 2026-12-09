@@ -6,7 +6,8 @@ extension ModelContext {
     ///
     /// CloudKit has no unique constraint, so two devices can create rows with the same key (for example
     /// right after a reinstall). Those collapse here: any deletion marker wins, otherwise the payloads merge
-    /// without a base in a byte order every device agrees on. Saves only when something collapsed.
+    /// without a base in a byte order every device agrees on. The row with the smallest `stamp` survives, so two
+    /// devices never delete each other's survivor. Saves only when something collapsed.
     func cloudWorkoutChanges() throws -> [WorkoutBackupChange] {
         let rows = try fetch(FetchDescriptor<CloudWorkout>())
             .filter { !$0.key.isEmpty && ($0.hasDeletionMarker || $0.payload != nil) }
@@ -16,7 +17,7 @@ extension ModelContext {
         var changes: [WorkoutBackupChange] = []
         for key in groups.keys.sorted() {
             let group = groups[key] ?? []
-            if let marker = group.first(where: \.hasDeletionMarker) {
+            if let marker = Self.survivor(of: group.filter(\.hasDeletionMarker)) {
                 for other in group where other !== marker {
                     delete(other)
                 }
@@ -28,14 +29,15 @@ extension ModelContext {
                 let payload = try decoder.decode(WorkoutBackupPayload.self, from: row.payload ?? Data())
                 return try (row: row, payload: payload, bytes: encoder.encode(payload))
             }.sorted { $0.bytes.lexicographicallyPrecedes($1.bytes) }
-            guard let first = decoded.first else { continue }
+            guard let first = decoded.first, let keeper = Self.survivor(of: group) else { continue }
             let merged = decoded.dropFirst().reduce(first.payload) {
                 WorkoutBackupPayload.merge(base: nil, local: $0, remote: $1.payload)
             }
-            if decoded.count > 1 {
-                first.row.payload = try encoder.encode(merged)
-                for other in decoded.dropFirst() {
-                    delete(other.row)
+            if group.count > 1 {
+                let data = try encoder.encode(merged)
+                if keeper.payload != data { keeper.payload = data }
+                for other in group where other !== keeper {
+                    delete(other)
                 }
             }
             changes.append(WorkoutBackupChange(name: key, payload: merged))
@@ -49,7 +51,7 @@ extension ModelContext {
     func writeCloudWorkouts(_ changes: [WorkoutBackupChange]) throws {
         guard !changes.isEmpty else { return }
         var rows = try Dictionary(fetch(FetchDescriptor<CloudWorkout>()).map { ($0.key, $0) },
-                                  uniquingKeysWith: { first, _ in first })
+                                  uniquingKeysWith: { Self.survivor(of: [$0, $1]) ?? $0 })
         let encoder = Self.cloudWorkoutEncoder
         for change in changes {
             let row: CloudWorkout
@@ -70,6 +72,11 @@ extension ModelContext {
             }
         }
         if hasChanges { try save() }
+    }
+
+    /// The row every device keeps among rows with the same key: the smallest `stamp`.
+    private static func survivor(of rows: [CloudWorkout]) -> CloudWorkout? {
+        rows.min { $0.stamp < $1.stamp }
     }
 
     private static var cloudWorkoutEncoder: JSONEncoder {

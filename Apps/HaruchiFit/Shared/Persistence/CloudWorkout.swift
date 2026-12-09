@@ -11,8 +11,12 @@ final class CloudWorkout {
     var key: String = ""
     var payload: Data?
     var hasDeletionMarker: Bool = false
+    /// Set once by the device that creates the row and mirrored unchanged, so every device picks the same
+    /// survivor when duplicate rows for one key collapse. Not a schema default: that could freeze into one constant.
+    var stamp: String = ""
 
     init(key: String) {
         self.key = key
+        stamp = UUID().uuidString
     }
 }

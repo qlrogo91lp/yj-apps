@@ -38,6 +38,7 @@ struct WorkoutBackupReconcilerTests {
             let copy = CloudWorkout(key: row.key)
             copy.payload = row.payload
             copy.hasDeletionMarker = row.hasDeletionMarker
+            copy.stamp = row.stamp
             to.cloud.insert(copy)
         }
         try to.cloud.save()

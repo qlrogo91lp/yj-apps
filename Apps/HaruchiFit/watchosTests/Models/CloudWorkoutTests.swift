@@ -42,6 +42,30 @@ struct CloudWorkoutTests {
         #expect(try cloud.fetchCount(FetchDescriptor<CloudWorkout>()) == 2)
     }
 
+    /// 두 기기가 같은 두 행을 서로 다른 순서로 받아도 같은 행을 남긴다.
+    @Test(arguments: [false, true])
+    func duplicatesCollapseToTheSameRowOnEveryDevice(deleted: Bool) throws {
+        let payload = try JSONEncoder().encode(WorkoutBackupPayload(memo: "Same"))
+        var survivors: [String] = []
+        for stamps in [["A", "B"], ["B", "A"]] {
+            let cloud = try makeCloud()
+            for stamp in stamps {
+                let row = CloudWorkout(key: "app-v1-a")
+                row.stamp = stamp
+                row.hasDeletionMarker = deleted
+                row.payload = deleted ? nil : payload
+                cloud.insert(row)
+                try cloud.save()
+            }
+            let changes = try cloud.cloudWorkoutChanges()
+            #expect(changes.count == 1 && (changes.first?.payload == nil) == deleted)
+            let rows = try cloud.fetch(FetchDescriptor<CloudWorkout>())
+            #expect(rows.count == 1)
+            survivors += rows.map(\.stamp)
+        }
+        #expect(survivors == ["A", "A"])
+    }
+
     @Test func schemaIsCloudKitCompatible() {
         let entity = WorkoutBackupStorage.schema.entities
         #expect(entity.map(\.name) == ["CloudWorkout"])
