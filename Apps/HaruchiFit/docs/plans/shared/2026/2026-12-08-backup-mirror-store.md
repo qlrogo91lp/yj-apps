@@ -376,3 +376,22 @@ Expected: 앱이 떠 있다 (크래시 보고 없음). `413` · `435`. 백업 �
 - [ ] **Step 4 (Review Focus 4):** 설정에서 iCloud 를 로그아웃했다가 다시 로그인한다 → 기록은 그대로이고 `CD_CloudWorkout` 이 다시 채워진다
 - [ ] **Step 5:** Console › Deploy Schema Changes 로 Production 에 배포한다. Production › Record Types 에 `CD_CloudWorkout` 이 보이는지 확인한다
 - [ ] **Step 6:** 빌드 번호를 올려 TestFlight 로 본인 아이폰에 설치한다. 기록 413건이 그대로인지, Production 에 레코드가 생기는지 본다. 이 아이폰에 Xcode 로 이 빌드를 깐 적이 있다면 먼저 앱 컨테이너의 `backup.store*` 를 지운다 (Development 에 올린 것으로 기록돼 Production 에 다시 올리지 않는다. 지워도 기록 저장소에서 다시 만들어진다)
+
+## 구현 중 바뀐 것
+
+위 본문은 승인 당시 기록이라 고치지 않는다. 구현에서 달라진 사실만 적는다.
+
+- `deleteRecord` 의 키 우선순위를 건강 키 우선(`healthBackupName(uuid) ?? backupLink ?? appBackupName`)으로 바꿨다. 플랜 공식은 `backupLink` 우선이었다.
+  옛 링크로 묶인 사본도 함께 지운다 — `c38c64a`
+- `acknowledgementOfEarlierEditDoesNotMarkLaterEditAsComplete` 는 "`markWorkoutBackupAttempt` 호출만 빼고 남긴다" 가 불가능해(전송 시도 기록 없이는 기준값이 없다)
+  ACK 뒤 편집하는 흐름으로 다시 썼다 — `533a4f7`
+- `CloudWorkout` 에 `stamp` 를 더했다 (플랜은 속성 3개). 같은 키의 행이 겹치면 모든 기기가 `stamp` 가 가장 작은 행을 남긴다 — `c6367ea`
+- 포그라운드를 떠날 때 즉시 맞추기를 더했다 (플랜은 디바운스 예약 넷) — `056905b`
+- `WorkoutBackupReconciler.run` 의 반환값은 실행 동안 두 컨텍스트의 `ModelContext.didSave` 를 관찰해 정한다
+- 디코딩에 실패한 백업 행은 건너뛰지 않고 던진다. 건너뛰면 다시 올리기가 그 행을 이 기기 내용으로 덮는다
+- `acknowledgeWorkoutBackup` 은 바뀐 값이 있을 때만 저장한다 (바뀐 게 없는 맞추기가 저장 알림을 내지 않게)
+- Task 5 Step 4 는 지정 시뮬레이터에 Apple 계정이 로그인돼 있어(자격 증명 만료, 계정 확인 알림이 앱을 가려 장면이 활성화되지 않았다)
+  계정 없는 새 시뮬레이터에서 했다. 결과: 기록 413 · 구간 435 그대로, 백업 행 18(`hk-v2-` 17 + `app-v1-` 1), `hk-v1-` 0, 삭제 표식 0,
+  건강 값이 든 행 0, 원장 18. 15초 뒤 백업 저장소 수정 시각 변화 없음. `.automatic` 열기 성공(로컬 폴백 없음).
+  포그라운드를 떠날 때 편집이 옮겨지는지는 UI 확인이 남았다 → Task 7 에서 본다
+- Task 7 Step 6 에 덧붙일 주의: Task 7 의 Development 확인을 시뮬레이터에서 할 때는 그 시뮬레이터에 로그인된 계정이 테스트 계정인지 먼저 확인한다
