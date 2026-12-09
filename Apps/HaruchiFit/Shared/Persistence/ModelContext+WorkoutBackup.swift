@@ -31,18 +31,34 @@ extension ModelContext {
         if hasChanges { try save() }
     }
 
-    func pendingWorkoutBackup() throws -> [WorkoutBackupChange] {
+    /// Local changes that differ from the last acknowledged base. With `present`, a key that has a base but no
+    /// row in the backup store is also returned with its current content: the store was emptied (an iCloud
+    /// sign-out or account change) and needs to be filled again.
+    func pendingWorkoutBackup(missingFrom present: Set<String>? = nil) throws -> [WorkoutBackupChange] {
         let index = try WorkoutBackupIndex(context: self)
         let names = Set(index.records.keys).union(index.entries.keys)
         return try names.sorted().compactMap { name in
             let entry = index.entries[name]
+            let hasBase = entry?.serverPayload != nil || entry?.serverDeleted == true
+            let refill = hasBase && present.map { !$0.contains(name) } == true
             if entry?.hasDeletionMarker == true {
-                return entry?.serverDeleted == true ? nil : WorkoutBackupChange(name: name, payload: nil)
+                return entry?.serverDeleted == true && !refill ? nil : WorkoutBackupChange(name: name, payload: nil)
             }
             let base = try entry?.base()
             guard let payload = try index.payload(for: name, keepingEmptyAnnotation: base != nil),
-                  payload != base else { return nil }
+                  refill || payload != base else { return nil }
             return WorkoutBackupChange(name: name, payload: payload)
+        }
+    }
+
+    /// Backup rows that differ from the acknowledged base, including keys this store has never seen.
+    func unseenWorkoutBackup(in changes: [WorkoutBackupChange]) throws -> [WorkoutBackupChange] {
+        let index = try WorkoutBackupIndex(context: self)
+        return try changes.filter { change in
+            guard let entry = index.entries[change.name] else { return true }
+            guard let payload = change.payload else { return !entry.serverDeleted }
+            if entry.serverDeleted { return true }
+            return try entry.base() != payload
         }
     }
 
@@ -88,10 +104,12 @@ extension ModelContext {
         let index = try WorkoutBackupIndex(context: self)
         for change in changes {
             let entry = index.entry(for: change.name, in: self)
-            entry.serverDeleted = change.payload == nil
-            entry.serverPayload = try change.payload.map { try JSONEncoder().encode($0) }
+            let deleted = change.payload == nil
+            let payload = try change.payload.map { try JSONEncoder().encode($0) }
+            if entry.serverDeleted != deleted { entry.serverDeleted = deleted }
+            if entry.serverPayload != payload { entry.serverPayload = payload }
         }
-        try save()
+        if hasChanges { try save() }
     }
 
     /// Stable identifier for a manual record or a Watch message without a HealthKit UUID.
