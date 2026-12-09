@@ -171,9 +171,6 @@ struct WatchRecordSaveTests {
 
     @Test func replayOfAConflictingWatchTimelineRetainsTheSelectedOriginal() throws {
         let context = try GrassFixture.makeContext()
-        let state = try context.bindWorkoutBackup(to: "fixture")
-        state.linkKey = Data(repeating: 13, count: 32)
-        try context.save()
         let uuid = UUID()
         let mixed = message(uuid: uuid)
         let single = message(uuid: uuid, segments: [.init(kind: .strength, startOffset: 0, durationSeconds: 3600)])

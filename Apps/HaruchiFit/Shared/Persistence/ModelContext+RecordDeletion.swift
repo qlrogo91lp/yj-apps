@@ -8,19 +8,21 @@ extension ModelContext {
         do {
             let uuid = record.healthKitUUID
             let appID = record.appRecordID ?? UUID()
-            let state = try workoutBackupState()
-            let name = record.backupLink ?? uuid.flatMap { state?.healthLink(for: $0) } ?? Self.appBackupName(appID)
+            // The health key is canonical for a HealthKit workout: import and Watch replay check it,
+            // while an older link (12/3 account key, or an app key from before the UUID arrived) may differ.
+            let previousLink = record.backupLink
+            let name = uuid.map(Self.healthBackupName) ?? previousLink ?? Self.appBackupName(appID)
             let entry: WorkoutBackupEntry
             if let existing = try workoutBackupEntry(named: name) {
                 entry = existing
             } else {
-                entry = WorkoutBackupEntry(name: name, localHealthID: uuid)
+                entry = WorkoutBackupEntry(name: name)
                 insert(entry)
             }
             entry.hasDeletionMarker = true
-            entry.localHealthID = uuid ?? entry.localHealthID
             let matches = FetchDescriptor<WorkoutRecord>(predicate: #Predicate {
                 (uuid != nil && $0.healthKitUUID == uuid) || $0.backupLink == name
+                    || (previousLink != nil && $0.backupLink == previousLink)
             })
             let related = try fetch(matches)
             for other in related where other !== record {

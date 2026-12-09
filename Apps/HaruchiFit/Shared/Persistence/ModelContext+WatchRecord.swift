@@ -4,11 +4,13 @@ import SwiftData
 extension ModelContext {
     /// WatchConnectivity can deliver a saved workout after either HealthKit or a backup restore.
     func saveWatchRecord(_ message: WorkoutRecordMessage) throws {
-        let state = try workoutBackupState()
         let uuid = message.healthKitUUID
         let id = message.appRecordID
-        let link = uuid.flatMap { state?.healthLink(for: $0) } ?? id.map(Self.appBackupName)
-        guard try !isWorkoutDeleted(healthID: uuid, link: link) else { return }
+        let healthName = uuid.map(Self.healthBackupName)
+        let appName = id.map(Self.appBackupName)
+        let link = healthName ?? appName
+        // A workout deleted under its app key can come back later with a HealthKit UUID.
+        guard try !isWorkoutDeleted(names: Set([healthName, appName].compactMap(\.self))) else { return }
 
         let matching = FetchDescriptor<WorkoutRecord>(predicate: #Predicate {
             (uuid != nil && $0.healthKitUUID == uuid)
