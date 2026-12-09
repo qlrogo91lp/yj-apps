@@ -17,6 +17,26 @@ struct WorkoutBackupMergeTests {
         #expect(WorkoutBackupPayload.merge(base: base, local: .init(), remote: server).memo == "server")
     }
 
+    @Test func healthBackupNameIsStableAndHidesTheUUID() throws {
+        let uuid = try #require(UUID(uuidString: "0F2A0179-074D-46F9-AEA7-90B4378F42D6"))
+        let name = ModelContext.healthBackupName(uuid)
+        #expect(name == ModelContext.healthBackupName(uuid))
+        #expect(name.hasPrefix("hk-v2-") && name.count == 6 + 64)
+        #expect(!name.localizedCaseInsensitiveContains("0F2A0179"))
+        #expect(name != ModelContext.healthBackupName(UUID()))
+    }
+
+    /// 앱 키로 지운 운동이 나중에 HealthKit UUID 를 달고 다시 와도 되살아나지 않는다.
+    @Test func deletedWatchRecordStaysDeletedWhenItReturnsWithAHealthID() throws {
+        let context = try GrassFixture.makeContext()
+        let appID = UUID()
+        try context.saveWatchRecord(watchMessage(uuid: nil, appRecordID: appID))
+        let record = try #require(context.fetch(FetchDescriptor<WorkoutRecord>()).first)
+        #expect(context.deleteRecord(record))
+        try context.saveWatchRecord(watchMessage(uuid: UUID(), appRecordID: appID))
+        #expect(try context.fetch(FetchDescriptor<WorkoutRecord>()).isEmpty)
+    }
+
     @Test func identicalManualTimesAreRestoredAsSeparateRecords() throws {
         let source = try GrassFixture.makeContext()
         let start = Date(timeIntervalSince1970: 1_700_000_000)
@@ -27,7 +47,7 @@ struct WorkoutBackupMergeTests {
             source.insert(record)
             record.segments = [Segment(kind: .strength, startOffset: 0, durationSeconds: 600)]
         }
-        try source.prepareWorkoutBackup(using: fixtureState(in: source))
+        try source.prepareWorkoutBackup()
         let payloads = try source.pendingWorkoutBackup()
         #expect(Set(payloads.map(\.name)).count == 2)
 
@@ -64,11 +84,11 @@ struct WorkoutBackupMergeTests {
         let original = try #require(source.fetch(FetchDescriptor<WorkoutRecord>()).first)
         original.memo = "Same workout"
         original.bodyPartsRaw = ["back", "legs"]
-        try source.prepareWorkoutBackup(using: fixtureState(in: source))
+        try source.prepareWorkoutBackup()
         let payloads = try source.pendingWorkoutBackup()
 
         let fresh = try GrassFixture.makeContext()
-        try fresh.prepareWorkoutBackup(using: fixtureState(in: fresh))
+        try fresh.prepareWorkoutBackup()
         let health = ImportFixture.workout(uuid: uuid, kind: .strength, totalSeconds: 37, activeCalories: 321, averageHeartRate: nil)
         for step in order {
             switch step {
@@ -95,11 +115,9 @@ struct WorkoutBackupMergeTests {
 
     @Test func healthAnnotationIsAccessibleBeforeHealthPermission() throws {
         let context = try GrassFixture.makeContext()
-        let state = fixtureState(in: context)
-        try context.save()
         let uuid = UUID()
-        let name = try #require(state.healthLink(for: uuid))
-        let restored = WorkoutBackupChange(name: name, payload: .init(memo: "Health note", bodyPartsRaw: ["legs"]), systemFields: nil)
+        let name = ModelContext.healthBackupName(uuid)
+        let restored = WorkoutBackupChange(name: name, payload: .init(memo: "Health note", bodyPartsRaw: ["legs"]))
         try context.applyWorkoutBackupPage([restored])
         try context.save()
         let pending = try #require(context.fetch(FetchDescriptor<WorkoutRecord>()).first)
@@ -118,19 +136,18 @@ struct WorkoutBackupMergeTests {
 
     @Test func acknowledgementOfEarlierEditDoesNotMarkLaterEditAsComplete() throws {
         let context = try GrassFixture.makeContext()
-        let state = fixtureState(in: context)
         let uuid = UUID()
         try context.saveWatchRecord(watchMessage(uuid: uuid))
-        try context.prepareWorkoutBackup(using: state)
+        try context.prepareWorkoutBackup()
         let record = try #require(context.fetch(FetchDescriptor<WorkoutRecord>()).first)
         record.memo = "First revision"
         try context.save()
         let sent = try context.pendingWorkoutBackup()
-        try context.markWorkoutBackupAttempt(sent)
+        try context.acknowledgeWorkoutBackup(sent)
         record.memo = nil
         try context.save()
 
-        // The server saved the request, but the app had no chance to store its ACK.
+        // The row this device wrote comes back down after the memo was cleared.
         try context.applyWorkoutBackupPage(sent)
         try context.save()
         #expect(record.memo == nil)
@@ -159,11 +176,10 @@ struct WorkoutBackupMergeTests {
             return try GrassFixture.makeContext()
         }
         let context = try makeContext("source.store")
-        let state = fixtureState(in: context)
         let uuid = UUID()
         let watch = watchMessage(uuid: uuid)
         try context.saveWatchRecord(watch)
-        try context.prepareWorkoutBackup(using: state)
+        try context.prepareWorkoutBackup()
         let original = try context.pendingWorkoutBackup()
         let record = try #require(context.fetch(FetchDescriptor<WorkoutRecord>()).first)
         #expect(context.deleteRecord(record))
@@ -184,43 +200,13 @@ struct WorkoutBackupMergeTests {
         #expect(try context.pendingWorkoutBackup().isEmpty)
 
         let fresh = try makeContext("restored.store")
-        try fresh.prepareWorkoutBackup(using: fixtureState(in: fresh))
+        try fresh.prepareWorkoutBackup()
         try fresh.applyWorkoutBackupPage(deletion)
         try fresh.save()
         try fresh.saveWatchRecord(watch)
         try fresh.applyImportedWorkouts([ImportFixture.workout(uuid: uuid)])
         #expect(try fresh.fetch(FetchDescriptor<WorkoutRecord>()).isEmpty)
         #expect(try fresh.pendingWorkoutBackup().isEmpty)
-    }
-
-    @Test func anotherAccountCannotRebindExistingRecordsOrPendingEdits() throws {
-        let context = try GrassFixture.makeContext()
-        let state = try context.bindWorkoutBackup(to: "first")
-        context.insert(WorkoutRecord(memo: "First account", source: .manual))
-        try context.prepareWorkoutBackup(using: state)
-        let original = try context.pendingWorkoutBackup().map(\.name)
-        #expect(original.count == 1)
-        #expect(throws: WorkoutBackupState.OwnershipError.differentAccount) {
-            try context.bindWorkoutBackup(to: "second")
-        }
-        #expect(try context.workoutBackupState()?.account == "first")
-        #expect(try context.bindWorkoutBackup(to: "first") === state)
-        #expect(try context.pendingWorkoutBackup().map(\.name) == original)
-    }
-
-    @Test func earlierBatchAckDoesNotAdvanceUnconfirmedRows() throws {
-        let context = try GrassFixture.makeContext()
-        let state = fixtureState(in: context)
-        for memo in ["Sent", "Unconfirmed"] {
-            context.insert(WorkoutRecord(memo: memo, source: .manual))
-        }
-        try context.prepareWorkoutBackup(using: state)
-        let pending = try context.pendingWorkoutBackup()
-        let confirmed = pending.filter { $0.payload?.memo == "Sent" }
-        #expect(confirmed.count == 1)
-        try context.markWorkoutBackupAttempt(pending)
-        try context.acknowledgeWorkoutBackup(confirmed)
-        #expect(try context.pendingWorkoutBackup().compactMap { $0.payload?.memo } == ["Unconfirmed"])
     }
 
     @Test func allLegacyOriginalsSurviveConsolidationAndLaterAnnotationRemoval() throws {
@@ -231,7 +217,7 @@ struct WorkoutBackupMergeTests {
             context.insert(record)
             record.segments = [Segment(kind: kind, startOffset: 0, durationSeconds: 180)]
         }
-        try context.prepareWorkoutBackup(using: fixtureState(in: context))
+        try context.prepareWorkoutBackup()
         try context.consolidateWorkoutBackupDuplicates()
         let batch = try context.pendingWorkoutBackup()
         let payload = try #require(batch.first?.payload)
@@ -249,18 +235,12 @@ struct WorkoutBackupMergeTests {
         #expect(cleared.first?.payload?.alternateWorkouts == payload.alternateWorkouts)
     }
 
-    private func fixtureState(in context: ModelContext) -> WorkoutBackupState {
-        let state = WorkoutBackupState(account: "fixture")
-        state.linkKey = Data(repeating: 23, count: 32)
-        context.insert(state)
-        return state
-    }
-
-    private func watchMessage(uuid: UUID) -> WorkoutRecordMessage {
+    private func watchMessage(uuid: UUID?, appRecordID: UUID? = nil) -> WorkoutRecordMessage {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         return WorkoutRecordMessage(healthKitUUID: uuid, startedAt: start, endedAt: start.addingTimeInterval(840),
                                     totalSeconds: 840, activeCalories: 140, totalCalories: 192, averageHeartRate: 142,
                                     segments: [.init(kind: .strength, startOffset: 0, durationSeconds: 600),
-                                               .init(kind: .cardio, startOffset: 600, durationSeconds: 240)])
+                                               .init(kind: .cardio, startOffset: 600, durationSeconds: 240)],
+                                    appRecordID: appRecordID)
     }
 }

@@ -106,7 +106,7 @@ private enum DevStore1203 {
 
 @MainActor
 struct WorkoutStorageMigrationTests {
-    @Test func reopensPreviousSQLiteAndResumesAnUnacknowledgedBatch() throws {
+    @Test func reopensPreviousSQLiteAndListsItsRecordsForBackup() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -117,18 +117,16 @@ struct WorkoutStorageMigrationTests {
         let url = directory.appendingPathComponent(oldDefault.url.lastPathComponent)
         let healthID = UUID()
         let originalID = try seed(oldSchema: oldSchema, url: url, healthID: healthID)
-        let staged = try stageInitialBatch(url: url, healthID: healthID, originalID: originalID)
 
-        let restoredContainer = try WorkoutStorageMigration.open(url: url)
-        defer { withExtendedLifetime(restoredContainer) {} }
-        let reopened = restoredContainer.mainContext
-        let state = try #require(try reopened.workoutBackupState())
-        try reopened.prepareWorkoutBackup(using: state)
-        let pending = try reopened.pendingWorkoutBackup()
-        #expect(pending.map(\.name) == staged.map(\.name))
-        #expect(pending.map(\.payload) == staged.map(\.payload))
-        try reopened.acknowledgeWorkoutBackup(pending)
-        #expect(try reopened.pendingWorkoutBackup().isEmpty)
+        let container = try WorkoutStorageMigration.open(url: url)
+        defer { withExtendedLifetime(container) {} }
+        let context = container.mainContext
+        try expectMigratedRecords(in: context, healthID: healthID, originalID: originalID)
+        try context.prepareWorkoutBackup()
+        let pending = try context.pendingWorkoutBackup()
+        #expect(pending.count == 2)
+        try context.acknowledgeWorkoutBackup(pending)
+        #expect(try context.pendingWorkoutBackup().isEmpty)
     }
 
     /// A store that once carried CloudKit history refuses every property rename, even when opened with `.none`.
@@ -171,8 +169,6 @@ struct WorkoutStorageMigrationTests {
         #expect(entries.count == 1 && entry.name == "entry-1")
         #expect(entry.serverPayload == payload)
         #expect(entry.hasDeletionMarker == false)
-        let state = try #require(try context.workoutBackupState())
-        #expect(state.account == "fixture")
         _ = try context.pendingWorkoutBackup()
     }
 
@@ -234,9 +230,7 @@ struct WorkoutStorageMigrationTests {
         return watch.persistentModelID
     }
 
-    private func stageInitialBatch(url: URL, healthID: UUID, originalID: PersistentIdentifier) throws -> [WorkoutBackupChange] {
-        let container = try WorkoutStorageMigration.open(url: url)
-        let context = container.mainContext
+    private func expectMigratedRecords(in context: ModelContext, healthID: UUID, originalID: PersistentIdentifier) throws {
         let records = try context.fetch(FetchDescriptor<WorkoutRecord>())
         #expect(records.count == 2)
         let watch = try #require(records.first { $0.healthKitUUID == healthID })
@@ -248,13 +242,5 @@ struct WorkoutStorageMigrationTests {
         #expect(watch.orderedSegments.map(\.kind) == [.strength, .cardio])
         #expect(watch.orderedSegments.map(\.durationSeconds) == [360, 240])
         #expect(records.first { $0.source == .manual }?.memo == "Manual workout")
-        let state = WorkoutBackupState(account: "fixture")
-        state.linkKey = Data(repeating: 123, count: 32)
-        context.insert(state)
-        try context.prepareWorkoutBackup(using: state)
-        let pending = try context.pendingWorkoutBackup()
-        #expect(pending.count == 2)
-        try context.markWorkoutBackupAttempt(pending)
-        return pending
     }
 }

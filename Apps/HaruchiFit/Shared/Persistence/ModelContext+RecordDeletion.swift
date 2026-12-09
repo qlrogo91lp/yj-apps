@@ -8,17 +8,15 @@ extension ModelContext {
         do {
             let uuid = record.healthKitUUID
             let appID = record.appRecordID ?? UUID()
-            let state = try workoutBackupState()
-            let name = record.backupLink ?? uuid.flatMap { state?.healthLink(for: $0) } ?? Self.appBackupName(appID)
+            let name = record.backupLink ?? uuid.map(Self.healthBackupName) ?? Self.appBackupName(appID)
             let entry: WorkoutBackupEntry
             if let existing = try workoutBackupEntry(named: name) {
                 entry = existing
             } else {
-                entry = WorkoutBackupEntry(name: name, localHealthID: uuid)
+                entry = WorkoutBackupEntry(name: name)
                 insert(entry)
             }
             entry.hasDeletionMarker = true
-            entry.localHealthID = uuid ?? entry.localHealthID
             let matches = FetchDescriptor<WorkoutRecord>(predicate: #Predicate {
                 (uuid != nil && $0.healthKitUUID == uuid) || $0.backupLink == name
             })

@@ -1,38 +1,22 @@
+import CryptoKit
 import Foundation
 import SwiftData
 
 extension ModelContext {
-    func workoutBackupState() throws -> WorkoutBackupState? {
-        var request = FetchDescriptor<WorkoutBackupState>()
-        request.fetchLimit = 1
-        return try fetch(request).first
-    }
-
-    func bindWorkoutBackup(to account: String) throws -> WorkoutBackupState {
-        if let state = try workoutBackupState() {
-            guard state.account == account else { throw WorkoutBackupState.OwnershipError.differentAccount }
-            return state
-        }
-        let state = WorkoutBackupState(account: account)
-        insert(state)
-        try save()
-        return state
-    }
-
-    func isWorkoutDeleted(healthID: UUID?, link: String?) throws -> Bool {
-        guard healthID != nil || link != nil else { return false }
-        let name = link ?? ""
+    func isWorkoutDeleted(names: Set<String>) throws -> Bool {
+        guard !names.isEmpty else { return false }
+        let names = Array(names)
         let query = FetchDescriptor<WorkoutBackupEntry>(predicate: #Predicate {
-            $0.hasDeletionMarker && ((healthID != nil && $0.localHealthID == healthID) || $0.name == name)
+            $0.hasDeletionMarker && names.contains($0.name)
         })
         return try fetchCount(query) > 0
     }
 
     /// Normalizes earlier local rows before the first pull. Replaying this step keeps the same IDs.
-    func prepareWorkoutBackup(using state: WorkoutBackupState) throws {
+    func prepareWorkoutBackup() throws {
         for record in try fetch(FetchDescriptor<WorkoutRecord>()) {
             if let uuid = record.healthKitUUID {
-                let link = state.healthLink(for: uuid)
+                let link = Self.healthBackupName(uuid)
                 if record.backupLink != link { record.backupLink = link }
             } else if record.source != .healthKitImport, record.backupLink == nil {
                 let id = record.appRecordID ?? UUID()
@@ -40,10 +24,9 @@ extension ModelContext {
                 record.backupLink = Self.appBackupName(id)
             }
         }
-        for entry in try fetch(FetchDescriptor<WorkoutBackupEntry>()) {
-            if let uuid = entry.localHealthID, let name = state.healthLink(for: uuid), entry.name != name {
-                entry.name = name
-            }
+        // The unreleased 12/3 builds keyed HealthKit workouts with an account HMAC. Those rows cannot be matched anymore.
+        for entry in try fetch(FetchDescriptor<WorkoutBackupEntry>()) where entry.name.hasPrefix("hk-v1-") {
+            delete(entry)
         }
         if hasChanges { try save() }
     }
@@ -54,23 +37,13 @@ extension ModelContext {
         return try names.sorted().compactMap { name in
             let entry = index.entries[name]
             if entry?.hasDeletionMarker == true {
-                return entry?.serverDeleted == true ? nil : WorkoutBackupChange(name: name, payload: nil,
-                                                                                systemFields: entry?.systemFields)
+                return entry?.serverDeleted == true ? nil : WorkoutBackupChange(name: name, payload: nil)
             }
             let base = try entry?.base()
-            guard let payload = try index.payload(for: name, keepingEmptyAnnotation: base != nil || entry?.attemptedPayload != nil),
+            guard let payload = try index.payload(for: name, keepingEmptyAnnotation: base != nil),
                   payload != base else { return nil }
-            return WorkoutBackupChange(name: name, payload: payload, systemFields: entry?.systemFields)
+            return WorkoutBackupChange(name: name, payload: payload)
         }
-    }
-
-    func markWorkoutBackupAttempt(_ changes: [WorkoutBackupChange]) throws {
-        let index = try WorkoutBackupIndex(context: self)
-        for change in changes {
-            let entry = index.entry(for: change.name, in: self)
-            entry.attemptedPayload = try change.payload.map { try JSONEncoder().encode($0) }
-        }
-        try save()
     }
 
     /// Preserve each distinct original before collapsing legacy copies into one editable record.
@@ -90,17 +63,13 @@ extension ModelContext {
             let name = change.name
             let entry = index.entry(for: name, in: self)
             let records = index.records[name] ?? []
-            entry.systemFields = change.systemFields
 
             if let remote = change.payload {
                 entry.serverDeleted = false
                 if !entry.hasDeletionMarker {
-                    let attempted = try entry.attemptedPayload.map { try JSONDecoder().decode(WorkoutBackupPayload.self, from: $0) }
                     let base = try entry.base()
-                    let local = try index.payload(for: name, keepingEmptyAnnotation: base != nil || attempted != nil)
-                    let merged = local.map {
-                        WorkoutBackupPayload.merge(base: remote == attempted ? attempted : base, local: $0, remote: remote)
-                    } ?? remote
+                    let local = try index.payload(for: name, keepingEmptyAnnotation: base != nil)
+                    let merged = local.map { WorkoutBackupPayload.merge(base: base, local: $0, remote: remote) } ?? remote
                     try install(merged, name: name, records: records)
                 }
                 entry.serverPayload = try JSONEncoder().encode(remote)
@@ -110,7 +79,6 @@ extension ModelContext {
                 entry.serverPayload = nil
                 records.forEach(delete)
             }
-            entry.attemptedPayload = nil
         }
     }
 
@@ -121,9 +89,7 @@ extension ModelContext {
         for change in changes {
             let entry = index.entry(for: change.name, in: self)
             entry.serverDeleted = change.payload == nil
-            entry.systemFields = change.systemFields
             entry.serverPayload = try change.payload.map { try JSONEncoder().encode($0) }
-            entry.attemptedPayload = nil
         }
         try save()
     }
@@ -131,6 +97,13 @@ extension ModelContext {
     /// Stable identifier for a manual record or a Watch message without a HealthKit UUID.
     nonisolated static func appBackupName(_ id: UUID) -> String {
         "app-v1-" + id.uuidString.lowercased()
+    }
+
+    /// Stable identifier for a HealthKit workout. The random UUID cannot be recovered from the hash,
+    /// so no account key is needed.
+    nonisolated static func healthBackupName(_ uuid: UUID) -> String {
+        let digest = SHA256.hash(data: Data("HaruchiFit/health-link/v2/\(uuid.uuidString)".utf8))
+        return "hk-v2-" + digest.map { String(format: "%02x", $0) }.joined()
     }
 
     func workoutBackupEntry(named name: String) throws -> WorkoutBackupEntry? {
