@@ -37,6 +37,52 @@ struct WorkoutBackupMergeTests {
         #expect(try context.fetch(FetchDescriptor<WorkoutRecord>()).isEmpty)
     }
 
+    /// 링크가 건강 키와 어긋난 기록을 지워도 건강 앱 가져오기가 되살리지 않는다.
+    @Test(arguments: ["hk-v1-stale", "app-v1-11111111-1111-1111-1111-111111111111"])
+    func deletedHealthWorkoutStaysDeletedWhenItsLinkWasStale(link: String) throws {
+        let context = try GrassFixture.makeContext()
+        let uuid = UUID()
+        let record = WorkoutRecord(healthKitUUID: uuid, startedAt: .distantPast, totalSeconds: 600)
+        context.insert(record)
+        record.segments = [Segment(kind: .strength, startOffset: 0, durationSeconds: 600)]
+        record.backupLink = link
+        try context.save()
+        #expect(context.deleteRecord(record))
+        try context.applyImportedWorkouts([ImportFixture.workout(uuid: uuid)])
+        #expect(try context.fetch(FetchDescriptor<WorkoutRecord>()).isEmpty)
+        try context.saveWatchRecord(watchMessage(uuid: uuid, appRecordID: UUID()))
+        #expect(try context.fetch(FetchDescriptor<WorkoutRecord>()).isEmpty)
+    }
+
+    /// 12/3 개발 빌드의 계정 키 링크는 새 키로 바뀌고, 그 원장 행은 버려져 다음 맞추기에서 새로 올라간다.
+    @Test func prepareReplacesAccountKeyedHealthLinks() throws {
+        let context = try GrassFixture.makeContext()
+        let fixture = try AccountKeyedStore.seed(in: context)
+        try context.prepareWorkoutBackup()
+
+        let watchName = ModelContext.healthBackupName(fixture.watchUUID)
+        let healthName = ModelContext.healthBackupName(fixture.healthUUID)
+        let records = try context.fetch(FetchDescriptor<WorkoutRecord>())
+        #expect(records.first { $0.healthKitUUID == fixture.watchUUID }?.backupLink == watchName)
+        #expect(records.first { $0.healthKitUUID == fixture.healthUUID }?.backupLink == healthName)
+        let entries = try context.fetch(FetchDescriptor<WorkoutBackupEntry>())
+        #expect(!entries.contains { $0.name.hasPrefix("hk-v1-") })
+        #expect(entries.map(\.name) == [fixture.manualName])
+
+        let pending = try context.pendingWorkoutBackup()
+        #expect(Set(pending.map(\.name)) == [watchName, healthName])
+        #expect(pending.first { $0.name == healthName }?.payload?.memo == "Note")
+
+        var saves = 0
+        let observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { _ in
+            saves += 1
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try context.prepareWorkoutBackup()
+        #expect(!context.hasChanges)
+        #expect(saves == 0)
+    }
+
     @Test func identicalManualTimesAreRestoredAsSeparateRecords() throws {
         let source = try GrassFixture.makeContext()
         let start = Date(timeIntervalSince1970: 1_700_000_000)
