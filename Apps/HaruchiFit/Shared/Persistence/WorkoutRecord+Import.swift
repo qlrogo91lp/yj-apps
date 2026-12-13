@@ -43,17 +43,15 @@ extension ModelContext {
     /// A HealthKit sample can fill a restored workout or an annotation waiting for its match.
     func applyImportedWorkouts(_ workouts: [ImportedWorkout]) throws {
         guard !workouts.isEmpty else { return }
-        let state = try workoutBackupState()
         let existing = try fetch(FetchDescriptor<WorkoutRecord>())
         let byUUID = Dictionary(grouping: existing, by: \.healthKitUUID)
         let byLink = Dictionary(grouping: existing, by: \.backupLink)
         let tombstones = try fetch(FetchDescriptor<WorkoutBackupEntry>(predicate: #Predicate { $0.hasDeletionMarker }))
-        let deletedIDs = Set(tombstones.compactMap(\.localHealthID))
         let deletedLinks = Set(tombstones.map(\.name))
-        for workout in WorkoutImportPlanner.inserts(from: workouts, existing: deletedIDs) {
-            let link = state?.healthLink(for: workout.uuid)
-            guard link.map({ !deletedLinks.contains($0) }) ?? true else { continue }
-            let matching = byUUID[workout.uuid] ?? link.flatMap { byLink[$0] } ?? []
+        for workout in WorkoutImportPlanner.inserts(from: workouts, existing: []) {
+            let link = Self.healthBackupName(workout.uuid)
+            guard !deletedLinks.contains(link) else { continue }
+            let matching = byUUID[workout.uuid] ?? byLink[link] ?? []
             if matching.isEmpty {
                 let record = WorkoutRecord.make(from: workout)
                 record.backupLink = link

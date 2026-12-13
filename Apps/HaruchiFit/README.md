@@ -24,8 +24,8 @@ Apple Watch에서 근력·유산소 구간을 기록하고 iPhone에서 운동�
 | 저장소 | 실제 용도 |
 |---|---|
 | HealthKit | 건강 앱 운동과 건강 지표의 원본. Watch는 운동을 쓰고 iOS는 가져옴 |
-| SwiftData | 앱 소유 운동·메모·부위 태그, 건강 운동과 지표의 로컬 캐시, 백업 진행 상태 |
-| CloudKit private DB | 앱 기록의 백업과 복원 |
+| SwiftData `default.store` | 앱 소유 운동·메모·부위 태그, 건강 운동과 지표의 로컬 캐시, 백업 원장. 로컬 전용 |
+| SwiftData `backup.store` | iCloud에 올릴 앱 기록만 담는 백업 저장소. CloudKit private DB로 자동 미러링 |
 | UserDefaults | iOS 온보딩 확인 여부, Watch의 마지막 시작 유형 `startSegmentKind`, 건강 가져오기 쿼리 앵커 |
 | App Group UserDefaults | Watch→컴플리케이션의 운동 스냅샷. `group.com.yj.HaruchiFit` |
 
@@ -33,50 +33,63 @@ Apple Watch에서 근력·유산소 구간을 기록하고 iPhone에서 운동�
 [iOS 진입점](iOSApp/iOSApp.swift)은 화면과 무관하게 워치 기록을 받아 저장한다.
 운동 타입은 HealthKit에서 근력으로 유지하며 근력·유산소의 구간 구분은 앱이 직접 보관한다.
 
-### 업데이트와 새 설치 (YJ-51)
+### 업데이트와 새 설치 (YJ-59)
 
-이전 iCloud 지원 빌드는 운동·구간 전체를 미러링했다. YJ-51 빌드는 같은 기본 SwiftData SQLite 파일을
-`cloudKitDatabase: .none`으로 연다. 기존 기기에서 업데이트하면 이미 저장된 운동, 혼합 구간, 부위 태그,
-메모, 수동 운동과 건강 지표가 로컬에 남는다. 워치 수신, 스티커와 공유, 단축어도 같은 저장소를 사용한다.
+저장소는 둘이다. 기록 저장소(`default.store`)는 이전 빌드와 같은 기본 SwiftData SQLite 파일을
+`cloudKitDatabase: .none`으로 연다. 화면, 워치 수신, 스티커와 공유, 단축어는 모두 이 저장소만 읽는다. 기존 기기에서
+업데이트하면 이미 저장된 운동, 혼합 구간, 부위 태그, 메모, 수동 운동과 건강 지표가 그대로 남는다.
+그 옆의 백업 저장소(`backup.store`)는 CloudKit private DB로 자동 미러링한다. 엔티티는 `CloudWorkout`
+(레코드 타입 `CD_CloudWorkout`) 하나이고, 운동 하나가 키 하나의 행이다. 서버와의 송수신·재시도·계정 처리는
+시스템 미러링이 하고, 앱은 두 저장소를 기기 안에서 맞추기만 한다([WorkoutBackupReconciler](Shared/Persistence/WorkoutBackupReconciler.swift)).
+미러링으로 열지 못하면 같은 파일을 로컬로 연다.
 
-iPhone은 기존 iCloud 컨테이너의 private DB에 있는 `HaruchiAppRecordsV1` 영역에서 앱 기록을 별도로
-백업한다. 수동 운동의 종류·입력 시각·시간, 워치 앱에서 기록한 시각·시간과 근력/유산소 구간의 종류·순서·길이,
-메모와 부위 태그를 백업한다. 건강 앱에서 읽은 운동에는 사용자가 붙인 메모와 태그만 백업한다.
-연결 키는 계정별 키로 계산한 HMAC이다. 원본 HealthKit UUID·샘플·건강 앱의 운동 시각과 합성 구간,
-심박·활동/총 칼로리는 이 전송 경로에 포함되지 않는다.
+올라가는 것은 `WorkoutBackupPayload` 하나다. 수동 운동과 워치 앱에서 기록한 운동의 종류·시각·시간과
+근력/유산소 구간의 종류·순서·길이, 메모와 부위 태그를 담는다. 건강 앱에서 읽은 운동은 사용자가 붙인 메모와 태그만
+올라가고, 한 번도 메모나 태그를 붙이지 않았으면 올라가지 않는다. 칼로리·심박, HealthKit UUID, 건강 앱 운동의
+시각·시간·종류는 기기에만 둔다. HealthKit UUID가 있는 운동(워치 기록 포함)의 키는 `hk-v2-` 와 그 UUID의 SHA-256 이고,
+없는 기록(수동 기록 등)의 키는 `app-v1-` 와 앱 UUID다.
 
-1. 기존 기기에서 앱을 삭제하기 전에 업데이트한다. 같은 Apple 계정과 네트워크를 연결한 채 앱을 열고
-   **기록** 탭에서 **iCloud 백업 완료**를 확인한다. 처음에는 기존 로컬 기록을 모아 배치로 보낸다.
-   오프라인이나 실패 상태에서도 로컬 기록을 사용할 수 있다. 네트워크가 돌아온 뒤 앱을 열거나 **동기화**를 누른다.
-2. 새 기기나 재설치 앱은 같은 Apple 계정에서 서버가 확인한 앱 기록을 내려받는다.
-   건강 권한 없이도 수동 운동과 워치 구간을 볼 수 있다. 건강 앱 운동에 붙인 메모와 부위 태그는
-   **기록 → 건강 운동 연결 대기**에서 확인하고 수정할 수 있다. 연결 전에는 달력·통계·스티커에 날짜를 만들지 않는다.
-3. 건강 권한을 허용하면 로컬에서 읽을 수 있는 운동과 지표가 연결된다. 기록에서 당겨서 새로고침하면 건강 기록
+맞추기는 앱이 포그라운드로 올 때, 기록을 저장했을 때, 미러링이 변경을 가져왔을 때, 기록 상세 시트를 닫았을 때
+0.5초 뒤에 돌고, 포그라운드를 떠날 때는 바로 한 번 돈다. 주기 반복은 없다. 바뀐 것이 없으면 아무것도 저장하지 않는다.
+다른 기기의 변경은 앱이 떠 있거나 다시 열릴 때 들어온다. 원격 알림 백그라운드 모드(`remote-notification`)는 쓰지 않는다 — Ralli 와 같다.
+기록 상세 시트가 열려 있는 동안은 그 기록을 복원·삭제가 건드리지 않도록 맞추기를 건너뛴다.
+백업 진행이나 완료를 보여 주는 화면은 없다.
+
+1. 새 기기나 재설치 앱은 같은 Apple 계정의 백업이 내려오면 앱 기록을 되살린다. 건강 권한 없이도 수동 운동과
+   워치 구간을 볼 수 있다. 건강 앱 운동에 붙인 메모와 부위 태그는 **기록 → 건강 운동 연결 대기**로 오고, 건강 권한을
+   허용해 같은 운동을 읽으면 그 기록에 연결된다. 연결 전에는 달력·통계·스티커에 날짜를 만들지 않는다.
+2. 건강 권한을 허용하면 로컬에서 읽을 수 있는 운동과 지표가 연결된다. 기록에서 당겨서 새로고침하면 건강 기록
    전체를 다시 확인한다. 빈 결과는 기존 값을 지우지 않으며, 앱이 기록한 구간이나 사용자가 붙인 메모를 덮어쓰지 않는다.
    새 건강 가져오기는 활동과 기초 에너지를 모두 읽었을 때 총 칼로리를 채운다. 기존 로컬의 지표 열은 보존한다.
    같은 운동에 서로 다른 구간 원본이 있으면 상세의 **이 운동의 다른 버전**에서 확인할 수 있고 집계에는 한 번만 반영된다.
-4. 삭제는 앱 백업에도 반영된다. 삭제가 서버에서 확인되면 늦게 도착한 워치 기록이나 건강 앱 전체 조회로 되살아나지
-   않는다. 운동 자체는 건강 앱에 남는다. 백업을 처음 확인한 계정에 로컬 사본을 연결하며, 다른 계정으로 바꾸면 기존 사본은
-   기기에 남고 백업은 일시 중지된다. 원래 계정에 다시 로그인하면 이어서 처리한다.
+3. 삭제는 삭제 표식 행으로 백업된다. 백업 저장소에 행이 없는 것은 삭제로 보지 않는다. 지운 운동은 늦게 도착한 워치
+   기록이나 건강 앱 전체 조회로 되살아나지 않는다. 운동 자체는 건강 앱에 남는다.
+4. 두 기기가 같은 기록을 따로 고치면 마지막으로 맞춘 값을 기준으로 합친다. 예전 기기를 다시 켜도 그 기기의 옛 값이
+   새 편집을 되돌리지 않는다. 같은 키의 행이 겹쳐 내려오면 하나로 접고, 삭제 표식이 있으면 삭제가 이긴다.
+5. iCloud 계정을 바꾸거나 로그아웃해 백업 저장소가 비워져도 기록 저장소는 그대로다. 비워진 뒤 맞추기가 이 기기의
+   기록을 새 계정에 다시 올린다.
 
-백업 완료 전에 앱을 삭제하면 서버에 도달하지 않은 새 기록과 편집·삭제는 복원할 수 없다.
-이전 미러링 서버에만 남아 있는 기록은 현재 빌드에서 복원하지 못한다. 그 구형 영역의 Development 스키마와
-구간 관계 fixture가 검증될 때 읽기 전용 변환을 평가한다. 앱이 꺼져 있는 동안이나 구버전에서 지웠을 때
-서버에 남은 삭제 이력을 이 빌드가 추정할 수는 없다. 구버전은 계속 기존 미러링을 사용할 수 있다.
+미러링이 올리기 전에 앱을 지우면 그 사이의 새 기록과 편집·삭제는 복원할 수 없다.
+백업 행 하나를 해석하지 못하면 맞추기 전체가 멈춘다. 건너뛰면 그 행을 이 기기의 내용으로 덮어쓰게 되기 때문이다.
+그래서 `WorkoutBackupPayload` 형식을 바꿀 때는 필드 추가만 한다.
+
+이전 빌드가 남긴 백업은 복원하지 않는다. 11/19 빌드가 운동·구간 전체를 미러링한 레코드(`CD_WorkoutRecord` 등)와
+12/3 개발 빌드가 쓴 별도 영역은 읽지 않는다. 12/3 개발 빌드가 깔려 있던 기기에서는 첫 실행에 계정 키 링크(`hk-v1-`)가
+새 키로 바뀌고, 그 원장 행은 버려진 뒤 기록이 전부 새로 올라간다.
 
 #### 실제 기기에서 확인할 항목
 
-- 격리된 Development 계정과 두 기기에서 기존 앱 위 업데이트, 첫 배치 도중 강제 종료·재시도, 백업 완료 뒤
-  삭제/재설치와 기기 변경을 확인한다. 건강 권한 거부→허용, 워치 지연 배달, 별개 수동 운동, 부위·메모 수정과
-  삭제, iCloud 해제와 계정 변경, 기존 스티커·공유를 대조한다.
-- 같은 건강 운동의 UUID가 두 기기에 그대로 연결되는지 확인한다. iCloud 건강 동기화와 별개로 복제되거나
-  다시 가져온 운동은 새 UUID를 얻을 수 있어 날짜나 길이만으로 연결하지 않는다.
-- Development에서 전송 키, 암호화 필드와 긴 메모의 파일 첨부, 서버 change tag 충돌, 계정 바뀌는 동안의 전송,
-  한 기기가 오프라인일 때의 편집·삭제를 확인한다. 실제 구형 스키마·관계 fixture와 서버 전용 레거시 복원은 아직
-  검증하지 못했다.
-- App Review Guidelines 5.1.3(ii)는 iCloud의 개인 건강정보 저장을 제한한다. 사용자가 쓴 메모, 운동 시간·종류·구간·부위와
-  파생 연결값이 해당하는지는 확인이 필요하다. private DB·암호화만으로 허용 여부를 판단할 수 없으므로 공개 배포 전에 실제 필드를
-  Apple과 확인한다. Production에는 새 스키마를 승격하지 않았다. [App Review Guidelines 5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research)
+순서와 상세는 [YJ-59 플랜](docs/plans/shared/2026/2026-12-08-backup-mirror-store.md)의 Task 7을 따른다.
+
+- 테스트 Apple 계정의 Development 환경에서 `CD_CloudWorkout` 레코드가 생기는지, 레코드에 칼로리·심박 필드가 없는지 본다.
+  시뮬레이터에서 할 때는 로그인된 계정이 테스트 계정인지 먼저 확인한다.
+- 앱 삭제·재설치 뒤 수동 기록과 메모가 돌아오고, 지운 기록이 돌아오지 않는지 본다.
+- 편집 직후 홈으로 나갔을 때 그 편집이 백업에 들어가는지 본다.
+- 11/19 빌드의 `CD_WorkoutRecord` 레코드가 남은 계정에서 가져오기가 멈추지 않는지 본다.
+- iCloud 로그아웃 → 로그인 뒤 기록이 그대로이고 백업이 다시 채워지는지 본다.
+- App Review Guidelines 5.1.3(ii)는 iCloud의 개인 건강정보 저장을 제한한다. 건강 앱에서 읽은 값은 올리지 않지만, 사용자가 쓴 메모와
+  앱이 기록한 운동 시간·종류·구간·부위가 해당하는지는 공개 배포 전에 확인한다. Production에는 `CD_CloudWorkout` 스키마를 아직
+  배포하지 않았다. [App Review Guidelines 5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research)
 
 App Group은 같은 기기의 앱·확장 사이 공유다. iPhone↔Watch에는 WatchConnectivity를 쓴다.
 저장소 개념은 [공통 설정 안내](../../README.md#userdefaults와-프라이버시-매니페스트)를 본다.
@@ -90,7 +103,7 @@ App Group은 같은 기기의 앱·확장 사이 공유다. iPhone↔Watch에는
 | iOS 실제 동의 요청 | 운동·활동/기초 에너지·심박 읽기. `toShare`는 비어 있음 | [HealthKitWorkoutImporter](iOSApp/Services/HealthKitWorkoutImporter.swift), [WorkoutSyncCoordinator](iOSApp/Services/WorkoutSyncCoordinator.swift) |
 | Watch 실제 동의 요청 | 운동 쓰기와 활동/기초 에너지·심박 읽기 | [WorkoutSessionService](../../Packages/YJKit/Sources/WorkoutCore/WorkoutSessionService.swift), [Watch ViewModel](WatchApp/Features/Workout/WorkoutViewModel.swift) |
 | App Groups | Watch 앱·컴플리케이션의 `group.com.yj.HaruchiFit` | Watch entitlements와 [컴플리케이션 entitlements](HaruchiComplicationExtension.entitlements) |
-| iCloud / CloudKit | iOS entitlement. 전용 private zone에서 앱 기록 백업 | [iOS entitlements](HaruchiFit.entitlements), [앱 진입점](iOSApp/iOSApp.swift) |
+| iCloud / CloudKit | iOS entitlement. `backup.store` 를 private DB로 자동 미러링해 앱 기록을 백업 | [iOS entitlements](HaruchiFit.entitlements), [백업 저장소](Shared/Persistence/WorkoutBackupStorage.swift), [앱 진입점](iOSApp/iOSApp.swift) |
 | 수출 규정 | iOS·Watch `ITSAppUsesNonExemptEncryption = NO` | 타깃 Build Settings |
 
 건강 권한 요청 성공이 읽기 허용을 보장하는 것은 아니다. 가져오기 서비스는 읽기 거부 여부를 직접 알 수 없으며 결과가 비어 있을 수 있다.

@@ -142,25 +142,31 @@ APPSTORE.md                         App Store 문구 원본 (ko · en-US). 규�
 
 | 데이터 | 원본 |
 |---|---|
-| 앱이 기록한 워치 시각·시간·구간, 수동 기록, 부위 태그·메모 | 로컬 SwiftData · 앱 기록 전용 private CloudKit 백업 |
+| 앱이 기록한 워치 시각·시간·구간, 수동 기록, 부위 태그·메모 | 로컬 SwiftData(`default.store`) · iCloud로 미러링하는 백업 저장소(`backup.store`) |
 | 건강 앱 운동의 시각·시간·종류와 모든 운동의 칼로리·심박 | HealthKit에서 읽거나 워치가 전달한 값을 기존 SwiftData에 로컬 저장 |
 | 잔디 일별 집계 | 날짜가 있는 SwiftData 기록에서 파생 |
 
-- 기존 기본 SwiftData 파일과 건강 지표 열을 유지한다. `WorkoutStorageMigration`은 `.none`으로 열며 백업 메타데이터와 선택적
+- 기존 기본 SwiftData 파일과 건강 지표 열을 유지한다. `WorkoutStorageMigration`은 `.none`으로 열며 백업 원장과 선택적
   앱 식별자·구간 순서 열을 추가한다. iOS 본체와 스티커 단축어가 같은 컨테이너를 읽는다.
 - HealthKit 워크아웃 세션 타입은 근력으로 고정한다(D-M8). 이종 구간 전환이 실기기에서 거부되므로 세그먼트 원본을
   앱에서 관리한다. HealthKit 메타데이터에 부위 태그를 넣지 않는다.
-- iOS의 `WorkoutBackupCoordinator`가 건강 권한과 독립적으로 실행된다. 지역 DB의 현재 앱 기록과 마지막 서버 ACK를 비교해
-  새 기록·편집을 재전송하고, 삭제는 같은 레코드 ID에 payload를 비운 tombstone으로 보낸다. 서버 change tag로 경합을 감지한다.
-  받은 페이지와 pull token은 같은 SQLite 저장에서 확정하고 오래된 token은 전체 재조회한다.
-- `WorkoutBackupPayload`만 운동을 인코딩한다. private zone `HaruchiAppRecordsV1`에서 운동 ID는 앱 UUID 또는 계정 키로
-  계산한 HMAC이다. 건강 앱 샘플은 전송하지 않으며, 원본 UUID와 읽은 지표는 로컬에 둔다. 이전 계정에 묶인 사본의 전송은
-  계정 변경 시 중지한다.
+- 저장소는 둘이다. 기록 저장소(`default.store`)는 로컬 전용이고 화면은 여기만 읽는다. 백업 저장소(`backup.store`,
+  [WorkoutBackupStorage](Shared/Persistence/WorkoutBackupStorage.swift))는 `CloudWorkout` 하나만 담아 CloudKit private DB로 자동 미러링한다.
+  서버 송수신·재시도·계정 처리는 시스템 미러링이 하고, 앱은 네트워크 없는 `WorkoutBackupReconciler.run` 으로 두 저장소를 맞춘다.
+- 맞추기는 원장(`WorkoutBackupEntry`)의 기준값으로 3방향 병합한다. 기준값과 다른 백업 행만 받아들이고, 기준값과 다른 로컬 기록만 올린다.
+  기준값은 있는데 백업 행이 없으면(계정 변경 등으로 비워짐) 다시 올린다. 행이 없는 것은 삭제가 아니다 — 삭제는 `hasDeletionMarker` 행으로만 전한다.
+- 맞추기 순서는 백업 저장소 저장 → 원장 저장이고 바꾸지 않는다. 이유는 `WorkoutBackupReconciler.run` 의 주석에 있다.
+- iOS의 `WorkoutBackupCoordinator`는 포그라운드 진입·기록 저장·원격 변경·상세 시트 닫힘(0.5초 디바운스)과 포그라운드 이탈(즉시)에 맞추기를 부른다.
+  주기 반복과 상태 표시는 없다. 상세 시트가 기록을 띄운 동안은 건너뛴다.
+- `WorkoutBackupPayload`만 운동을 인코딩한다. 키는 HealthKit UUID가 있으면 `hk-v2-` + SHA-256, 없으면 `app-v1-` + 앱 UUID다.
+  건강 앱 샘플·칼로리·심박·HealthKit UUID는 올리지 않는다.
+- 삭제 표식은 HealthKit UUID가 있으면 건강 키(`hk-v2-`)로 남긴다. 가져오기와 워치 재전송이 그 키로 삭제를 확인하기 때문이다.
+- `CloudWorkout.stamp` 는 행을 만든 기기가 정하는 값이다. 같은 키의 행이 겹치면 모든 기기가 `stamp` 가 가장 작은 행을 남긴다.
+- 스키마 규칙: `default.store` 는 추가·삭제만(이름 변경 금지, YJ-58), `CloudWorkout` 은 Production 배포 뒤 추가만 된다.
 - 가져오기는 연결된 기존 객체에 확인된 지표만 채운다. 앱 구간과 사용자 메모·태그는 유지한다. 연결 대기는 기록 목록에서 별도로 열고,
   건강 앱과 연결되기 전에는 달력·집계·스티커에 사용하지 않는다. 다른 원본 구간은 운동 상세의 다른 버전으로 보존하고 한 운동으로 집계한다.
   워치 메시지의 새 앱 UUID가 없는 구형 nil-UUID 메시지는 동일성을 추정할 수 없다.
-- 업데이트·이전·재설치 흐름, 기기 확인 항목과 구형 CloudKit 복원의 제한은 [README](README.md#업데이트와-새-설치-yj-51)를
-  참고한다. 실제 구형 Development 관계 fixture가 없어 서버 전용 레거시 변환은 구현하지 않았다.
+- 업데이트·이전·재설치 흐름, 기기 확인 항목과 이전 빌드 백업을 복원하지 않는 이유는 [README](README.md#업데이트와-새-설치-yj-59)를 참고한다.
 
 ### 폰↔워치
 

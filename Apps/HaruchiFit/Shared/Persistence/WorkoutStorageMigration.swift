@@ -8,7 +8,7 @@ import SwiftData
 /// additive only. Never use `originalName` (entity or property renames): the app would fail to open the store.
 enum WorkoutStorageMigration {
     static var schema: Schema {
-        Schema([WorkoutRecord.self, Segment.self, WorkoutBackupState.self, WorkoutBackupEntry.self])
+        Schema([WorkoutRecord.self, Segment.self, WorkoutBackupEntry.self])
     }
 
     /// Keep the default store location and all of its previous entity and column names.

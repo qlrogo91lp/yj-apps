@@ -82,6 +82,7 @@
 - [ ] **[기기] `main` 에서 `HaruchiFit` 빌드 · `HaruchiFitWatchTests` 전체 통과 확인** — 온보딩 PR 머지 뒤 통계 수정 2건은 빌드를 못 돌렸다
 - [ ] **[기기] 루트 `TODO.md` "집 맥북에서 할 것" 의 실기기 확인 묶음을 Release 구성으로 한 번에 돈다** (워치 → 폰 → 홈 → 기록 → 통계 → 공유, 온보딩 새 설치)
 - [ ] **[기기] 새 설치 시나리오:** 앱 삭제 → 설치 → 온보딩 → 건강 권한 허용 / 거부 각각 → 수동 기록 추가 → 워치 운동 → 잔디 반영
+- [ ] **[ASC] CloudKit 백업 스키마 (YJ-59):** Development 에서 `CD_CloudWorkout` 레코드가 생기는지 확인한 뒤 Console › Deploy Schema Changes 로 Production 에 배포한다. 배포 전 빌드는 Production 에 백업을 올리지 못한다
 - [ ] **[ASC] 아카이브 → TestFlight 업로드** (Xcode Organizer, iOS 스킴이 워치 앱을 내장한다). 내부 테스트는 베타 앱 심사 없이 바로 된다
 - [ ] **[기기] TestFlight 빌드로 기능 테스트** — 사용자가 하기로 한 단계
 - [ ] **[ASC] 심사 제출 → 출시 방식(수동 / 자동) 선택**
