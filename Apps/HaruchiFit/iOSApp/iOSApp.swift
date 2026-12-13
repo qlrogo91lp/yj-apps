@@ -15,6 +15,11 @@ struct HaruchiFitApp: App {
     }()
 
     static let backupContainer: ModelContainer = {
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-initCloudKitSchema") {
+                CloudKitSchemaInitializer.run()
+            }
+        #endif
         do {
             return try WorkoutBackupStorage.open(cloud: true)
         } catch {
