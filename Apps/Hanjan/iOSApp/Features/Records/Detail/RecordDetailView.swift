@@ -54,7 +54,10 @@ struct RecordDetailView: View {
         guard let session = matches.first, session.placeName?.isEmpty ?? true,
               let latitude = session.latitude, let longitude = session.longitude else { return }
         let name = await PlaceNameLookup.name(latitude: latitude, longitude: longitude)
-        try? RecordStore(context: modelContext).fillPlaceName(session, name: name)
+        // 조회하는 사이 기록이 지워졌을 수 있다. 지워진 기록에 쓰면 앱이 죽으므로 다시 찾아서 있을 때만 남긴다.
+        let store = RecordStore(context: modelContext)
+        guard !Task.isCancelled, let current = store.session(id: sessionId) else { return }
+        try? store.fillPlaceName(current, name: name)
     }
 
     private func content(_ session: SessionRecord) -> some View {
