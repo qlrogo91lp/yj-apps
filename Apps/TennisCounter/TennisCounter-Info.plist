@@ -10,6 +10,12 @@
 			<key>INAlternativeAppNamePronunciationHint</key>
 			<string>랠리</string>
 		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Rally</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>Rally</string>
+		</dict>
 	</array>
 </dict>
 </plist>
