@@ -111,6 +111,14 @@ struct RecordStore {
         try context.save()
     }
 
+    /// 술자리 좌표로 찾은 장소 이름을 비어 있는 기록에 채운다. 사용자가 직접 입력한 이름은 덮어쓰지 않는다.
+    func fillPlaceName(_ record: SessionRecord, name: String?) throws {
+        guard record.placeName?.isEmpty ?? true,
+              let place = name?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return }
+        record.placeName = place
+        try context.save()
+    }
+
     /// CloudKit 으로 다른 기기에도 전파되고 되돌릴 수 없다. 호출부가 확인을 받는다.
     func delete(_ record: SessionRecord) throws {
         archive.markDeleted(sessionId: record.id)
