@@ -98,6 +98,24 @@ struct RecordStoreTests {
         #expect(record.memo == nil)
     }
 
+    @Test func fillPlaceName_emptyPlace_isFilled() throws {
+        try store.fillPlaceName(record, name: " 성수동 ")
+        #expect(record.placeName == "성수동")
+    }
+
+    @Test func fillPlaceName_existingPlace_isKept() throws {
+        record.placeName = "단골집"
+        try store.fillPlaceName(record, name: "성수동")
+        #expect(record.placeName == "단골집")
+    }
+
+    @Test func fillPlaceName_nilOrBlankName_savesNothing() throws {
+        try store.fillPlaceName(record, name: nil)
+        #expect(record.placeName == nil)
+        try store.fillPlaceName(record, name: "  \n")
+        #expect(record.placeName == nil)
+    }
+
     @Test func delete_removesSessionAndEntries() throws {
         try store.delete(record)
         #expect(try container.mainContext.fetch(FetchDescriptor<SessionRecord>()).isEmpty)

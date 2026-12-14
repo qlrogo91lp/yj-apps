@@ -31,12 +31,14 @@ struct HomeView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .safeAreaInset(edge: .bottom) {
-                        VStack(spacing: 16) {
+                        VStack(spacing: 24) {
                             KindChips(kinds: store.kinds, selected: session.currentKindId, onSelect: store.selectKind)
                             DrinkButtons(canUndo: session.ledger.last != nil, toastOnly: session.toastProgress.map { !$0.isDrinkTurn } ?? false,
                                          exceeded: LimitLevel.of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit) == .exceeded,
                                          onUndo: store.undo, onDrink: store.tapMain)
-                        }.padding()
+                        }
+                        .padding([.horizontal, .top], 16)
+                        .padding(.bottom, 24)
                     }
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
