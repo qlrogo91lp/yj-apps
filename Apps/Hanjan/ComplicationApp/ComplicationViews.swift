@@ -24,7 +24,7 @@ struct ComplicationViews: View {
             if snapshot.isActive {
                 Text("한잔 · \(count)잔").widgetAccentable()
             } else {
-                Image(systemName: "wineglass").widgetAccentable()
+                Image("HanjanGlass").resizable().scaledToFit().frame(height: 16).widgetAccentable()
             }
         case .accessoryRectangular:
             if snapshot.isActive {
@@ -38,7 +38,7 @@ struct ComplicationViews: View {
                         }
                     }.frame(height: 5)
                 }
-            } else { Image(systemName: "wineglass").foregroundStyle(tint).widgetAccentable() }
+            } else { Image("HanjanGlass").resizable().scaledToFit().frame(height: 24).foregroundStyle(tint).widgetAccentable() }
         default:
             if snapshot.isActive {
                 ZStack {
@@ -46,7 +46,7 @@ struct ComplicationViews: View {
                     Circle().trim(from: 0, to: fraction).stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
                     Text(count).font(.system(size: 14, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1).foregroundStyle(tint)
                 }.padding(3).widgetAccentable()
-            } else { Image(systemName: "wineglass").font(.title2).foregroundStyle(tint).widgetAccentable() }
+            } else { Image("HanjanGlass").resizable().scaledToFit().frame(height: 26).foregroundStyle(tint).widgetAccentable() }
         }
     }
 }

@@ -14,11 +14,11 @@ struct HanjanLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) { IslandCount(state: context.state) }
                 DynamicIslandExpandedRegion(.bottom) { IslandExpandedView(state: context.state) }
             } compactLeading: {
-                Image(systemName: "wineglass")
+                Image("HanjanGlass").resizable().scaledToFit().frame(height: 18)
             } compactTrailing: {
                 IslandCount(state: context.state)
             } minimal: {
-                Image(systemName: "wineglass")
+                Image("HanjanGlass").resizable().scaledToFit().frame(height: 18)
             }
             .keylineTint(LimitLevel.of(equivalent: context.state.equivalent, limit: context.state.limit) == .exceeded ? BrandColor
                 .danger : BrandColor.amber)
