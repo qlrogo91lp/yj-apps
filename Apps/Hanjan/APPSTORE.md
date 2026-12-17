@@ -38,13 +38,13 @@ Drink tracking at your pace
 ### ko
 
 ```
-음주기록,주량,한도,잔수,소주,술자리,술,기록,절주,애플워치,캘린더,통계,습관
+음주기록,주량,한도,잔수,소주,맥주,소맥,와인,막걸리,하이볼,술자리,술,절주,음주량,알코올,회식,모임,약속,애플워치,캘린더,통계,습관
 ```
 
 ### en-US
 
 ```
-alcohol,drink,tracker,limit,pace,soju,glass,watch,calendar,log,habits,history
+alcohol,tracker,limit,soju,beer,wine,glass,watch,calendar,log,habits,history,moderation,counter
 ```
 
 ## 프로모션 텍스트 (170자)
@@ -179,8 +179,10 @@ The first version of Hanjan. Track your drinks and your limit, and keep an eye o
 
 ### Apple Watch
 
-| # | 화면 | ko | en-US |
-|---|---|---|---|
-| 1 | 시작 화면 | 손목에서 간편하게 | Start from your wrist |
-| 2 | 진행 중 — 한도와 잔 수 | 지금까지의 기록을 한눈에 | See your progress at a glance |
-| 3 | 진행 중 — 짠 모드 | 함께 짠, 내 페이스로 | Toast together, at your pace |
+캡션 없이 화면만 올린다 — 워치 스크린샷은 작게 보여 글자가 화면을 가린다. 아래는 다시 찍을 장을 찾기 위한 목록이다.
+
+| # | 화면 |
+|---|---|
+| 1 | 시작 화면 |
+| 2 | 진행 중 — 한도와 잔 수 |
+| 3 | 진행 중 — 짠 모드 |

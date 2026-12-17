@@ -368,10 +368,11 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 코드 트랙과 무관. T0 와 동시에 시작한다. 조율 세션 + 사용자.
 
 - [x] HTML 시안 두 파일을 `~/Workspace/Projects/figcraft/hanjan/mockup/` 으로 옮긴다
-- [ ] FigCraft MCP 로 `~/Workspace/Projects/figcraft/hanjan/Hanjan.figcraft` 에 색·글자 스타일과 컴포넌트(버튼 4종 `한 잔`·`짠만`·`취소`·`종료` — Global Constraints 의 버튼 스타일대로, 진행 막대, 원형 점, 카드, 칩)를 만들고 화면을 옮긴다. 이 파일은 git 에 넣지 않는다 — 결과물만 저장소로 가져온다
-- [ ] 아이콘(변형 a) → Icon Composer `Apps/Hanjan/Hanjan.icon`, 워치·컴플리케이션용 잔 심볼 에셋. 그 전까지 코드는 임시 아이콘으로 간다
-- [ ] `Apps/Hanjan/APPSTORE.md` — 이름 · 부제 · 키워드 · 프로모션 · 설명 · 출시 노트 · 스크린샷 캡션, `ko` · `en-US`. 다른 앱의 파일 형식을 따른다
-- [ ] 스크린샷(iPhone · Watch) — T9 뒤에 시뮬레이터에서 찍는다
+- [x] ~~FigCraft MCP 로 `~/Workspace/Projects/figcraft/hanjan/Hanjan.figcraft` 에 색·글자 스타일과 컴포넌트(버튼 4종 `한 잔`·`짠만`·`취소`·`종료` — Global Constraints 의 버튼 스타일대로, 진행 막대, 원형 점, 카드, 칩)를 만들고 화면을 옮긴다. 이 파일은 git 에 넣지 않는다 — 결과물만 저장소로 가져온다~~ — 접음 (2026-12-17). 화면은 코드가 원본이고, 스토어 이미지는 기존 Figma 템플릿에서 만든다
+- [x] 아이콘(변형 a) → Icon Composer `Apps/Hanjan/Hanjan.icon`, 워치·컴플리케이션용 잔 심볼 에셋. 그 전까지 코드는 임시 아이콘으로 간다 — 워치 컴플리케이션·Dynamic Island 는 별도 심볼 대신 `Hanjan.icon` 의 잔(`hanjan.svg`)을 템플릿 이미지로 쓴다
+- [x] `Apps/Hanjan/APPSTORE.md` — 이름 · 부제 · 키워드 · 프로모션 · 설명 · 출시 노트 · 스크린샷 캡션, `ko` · `en-US`. 다른 앱의 파일 형식을 따른다
+- [x] 스크린샷 원본 캡처 (iPhone 18 Pro Max · Apple Watch Ultra 4) — 저장소 밖 `~/Workspace/Projects/figcraft/hanjan/screenshots/2026-12-17/`
+- [ ] Figma 템플릿에서 캡션을 넣은 스토어 이미지 (사용자)
 
 ---
 
