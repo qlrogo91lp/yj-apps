@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 보조 버튼. Ralli `UndoButton` 과 같은 얇은 캡슐.
-/// `.neutral` 은 흰색 10% 채움 + 20% 테두리, `.danger`(삭제)는 채움 없이 빨강 테두리 + 글자.
+/// `.neutral` 은 흰색 10% 채움 + 20% 테두리, `.danger`(삭제)는 테두리 없이 빨강 20% 채움 + 빨강 글자 (`짠만` 과 같은 방식).
 struct CapsuleButton: View {
     enum Style { case neutral, danger }
 
@@ -11,6 +11,10 @@ struct CapsuleButton: View {
     var height: CGFloat?
     let action: () -> Void
 
+    private var background: Color {
+        style == .danger ? BrandColor.danger.opacity(0.2) : .white.opacity(0.1)
+    }
+
     var body: some View {
         Button(action: action) {
             Text(title)
@@ -19,11 +23,12 @@ struct CapsuleButton: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
                 .padding(.vertical, height == nil ? 12 : 0)
-                .background(style == .neutral ? .white.opacity(0.1) : Color.clear, in: Capsule())
-                .overlay(Capsule().strokeBorder(
-                    style == .danger ? BrandColor.danger : .white.opacity(0.2),
-                    lineWidth: 1
-                ))
+                .background(background, in: Capsule())
+                .overlay {
+                    if style == .neutral {
+                        Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 1)
+                    }
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
