@@ -12,13 +12,25 @@
             #expect(CloudKitSchemaInitializer.recordTypeNames(in: model) == [
                 "CD_CompanionRecord", "CD_DrinkKindRecord", "CD_EntryRecord", "CD_SessionRecord",
             ])
-            #expect(names(in: model) { Set($0.attributesByName.keys) } == [
-                "CompanionRecord": ["id", "name"],
-                "DrinkKindRecord": ["id", "name", "abv", "volumeML", "isPreset", "sortOrder"],
-                "EntryRecord": ["id", "kindId", "kindName", "alcoholGrams", "loggedAt", "source", "isToastOnly"],
+            #expect(Dictionary(uniqueKeysWithValues: model.entities.map { entity in
+                (entity.name ?? "", entity.attributesByName.mapValues(\.attributeType))
+            }) == [
+                "CompanionRecord": ["id": .UUIDAttributeType, "name": .stringAttributeType],
+                "DrinkKindRecord": [
+                    "id": .UUIDAttributeType, "name": .stringAttributeType, "abv": .doubleAttributeType,
+                    "volumeML": .doubleAttributeType, "isPreset": .booleanAttributeType, "sortOrder": .integer64AttributeType,
+                ],
+                "EntryRecord": [
+                    "id": .UUIDAttributeType, "kindId": .UUIDAttributeType, "kindName": .stringAttributeType,
+                    "alcoholGrams": .doubleAttributeType, "loggedAt": .dateAttributeType, "source": .stringAttributeType,
+                    "isToastOnly": .booleanAttributeType,
+                ],
                 "SessionRecord": [
-                    "id", "startedAt", "endedAt", "limit", "toastOnlyCount", "latitude", "longitude", "placeName",
-                    "condition", "memo", "totalGrams", "removedEntryIdsText", "mergedSessionIdsText",
+                    "id": .UUIDAttributeType, "startedAt": .dateAttributeType, "endedAt": .dateAttributeType,
+                    "limit": .doubleAttributeType, "toastOnlyCount": .integer64AttributeType, "latitude": .doubleAttributeType,
+                    "longitude": .doubleAttributeType, "placeName": .stringAttributeType, "condition": .integer64AttributeType,
+                    "memo": .stringAttributeType, "totalGrams": .doubleAttributeType,
+                    "removedEntryIdsText": .stringAttributeType, "mergedSessionIdsText": .stringAttributeType,
                 ],
             ])
             #expect(names(in: model) { Set($0.relationshipsByName.keys) } == [
