@@ -13,6 +13,12 @@ import UserNotifications
     private let connectivity: ConnectivityService
 
     init() {
+        #if DEBUG
+            // 앱 컨테이너를 열기 전에 끝내야 두 저장소가 동시에 미러링하지 않는다.
+            if ProcessInfo.processInfo.arguments.contains("-initCloudKitSchema") {
+                CloudKitSchemaInitializer.run()
+            }
+        #endif
         container = PersistenceContainerFactory.make(for: HanjanSchema.models)
         let archive = SessionArchive(context: container.mainContext)
         do { try archive.seedPresetsIfNeeded() } catch { NSLog("프리셋 저장 실패: %@", String(describing: error)) }
@@ -56,9 +62,18 @@ final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotific
         return true
     }
 
-    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// 앱이 화면에 떠 있으면 시스템이 알림을 숨긴다. 잔을 누르는 순간의 한도 알림이 보이도록 직접 띄운다.
+    /// 회고 알림은 배너를 놓쳐도 다시 누를 수 있게 알림 센터에도 남긴다.
+    @MainActor func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions
+    {
+        notification.request.content.userInfo["sessionId"] == nil ? [.banner, .sound] : [.banner, .sound, .list]
+    }
+
+    /// `nonisolated` 로 두면 완료 핸들러가 메인이 아닌 스레드에서 불려, 뒤에 있거나 꺼진 앱에서 알림을 누를 때 앱이 죽는다.
+    @MainActor func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let raw = response.notification.request.content.userInfo["sessionId"] as? String, let id = UUID(uuidString: raw) else { return }
-        await MainActor.run { ReviewRouter.shared.sessionId = id }
+        ReviewRouter.shared.sessionId = id
     }
 }
 

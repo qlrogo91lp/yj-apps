@@ -7,11 +7,11 @@ import SwiftData
     var endedAt: Date?
     var limit: Double = 8
     var toastOnlyCount: Int = 0
-    var latitude: Double?
-    var longitude: Double?
-    var placeName: String?
-    var condition: Int?
-    var memo: String?
+    @Attribute(.allowsCloudEncryption) var latitude: Double?
+    @Attribute(.allowsCloudEncryption) var longitude: Double?
+    @Attribute(.allowsCloudEncryption) var placeName: String?
+    @Attribute(.allowsCloudEncryption) var condition: Int?
+    @Attribute(.allowsCloudEncryption) var memo: String?
     var totalGrams: Double = 0
     /// 삭제된 잔 id (쉼표 구분 UUID). CloudKit 호환을 위해 문자열로 둔다
     var removedEntryIdsText: String = ""
