@@ -41,11 +41,13 @@ import UserNotifications
         ReviewRouter.shared.sessionId = nil
     }
 
-    @Test func foregroundPresentationCompletesOnMainThread() async {
+    @Test func onlyReviewReminderStaysInNotificationCenter() async {
+        let review = await present(["sessionId": UUID().uuidString])
         let limit = await present([:])
 
+        #expect(review.options == [.banner, .sound, .list])
         #expect(limit.options == [.banner, .sound])
-        #expect(limit.onMain)
+        #expect(review.onMain && limit.onMain)
     }
 
     private func present(_ userInfo: [String: String]) async -> (options: UNNotificationPresentationOptions, onMain: Bool) {
