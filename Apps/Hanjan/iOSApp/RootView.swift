@@ -27,7 +27,8 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: Binding(get: { review.sessionId != nil }, set: { if !$0 { review.sessionId = nil } })) {
-            if let id = review.sessionId { ReviewFormView(sessionId: id) { review.sessionId = nil } }
+            // 열린 채 다른 회고 알림을 누르면 화면을 새로 만든다. 그러지 않으면 앞 기록의 입력값이 뒤 기록에 저장된다.
+            if let id = review.sessionId { ReviewFormView(sessionId: id) { review.sessionId = nil }.id(id) }
         }
         .onChange(of: settings.limit) { _, _ in store.pushConfig() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { store.tick(); onActive() } }
