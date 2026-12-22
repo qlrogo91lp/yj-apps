@@ -161,6 +161,31 @@ Hanjan's interface is in Korean.
 The first version of Hanjan. Track your drinks and your limit, and keep an eye on your own pace.
 ```
 
+## 심사 메모 (4000자)
+
+```
+Hanjan is a personal drink log that helps adults stay within a limit they set for themselves. It does not encourage drinking: there are no rewards, streaks, rankings, challenges, or social features, and it does not sell, promote, or link to alcohol.
+
+HOW IT SUPPORTS MODERATION
+- The user sets a personal limit. The app alerts at 80% and 100% of that limit, and the display turns red when it is exceeded.
+- "Toast Mode" (짠 모드) is not a drinking game. In Korean gatherings people toast often. This mode lets the user join every toast but drink on only one of every two or three, so they drink less.
+- The next day, the user can note how they felt and look back on past records.
+
+The app does not estimate blood alcohol level, give medical advice, or suggest that anyone is safe to drive.
+
+HOW TO TEST (iPhone only, no Apple Watch needed)
+1. Go through the 4-page introduction with "다음" (Next) and finish with "시작하기" (Get Started). Pages 2 and 3 can be skipped with "건너뛰기" (Skip). Notifications and location are optional.
+2. On the Home tab, tap "시작" (Start).
+3. Tap "한 잔" (One drink) to log a drink, and "취소" (Undo) to remove it.
+4. Tap the "짠 1" (Toast) button at the top right to switch Toast Mode.
+5. Tap "종료" (End) at the top left, then "종료" again to confirm. The record appears in the "기록" (Records) tab.
+
+PRIVACY
+No account or sign-in, no ads, no tracking, no third-party SDKs. Location is used only to save the place of a session in the user's own record. Records are stored on the device and in the user's private iCloud database, which we cannot access.
+
+The app's interface is in Korean.
+```
+
 ## 스크린샷 캡션
 
 이미지에 박히는 글자라 App Store Connect 에 붙여 넣는 값이 아니다. 원본 이미지는 피그마에 두고 저장소에는 넣지 않는다.
