@@ -5,7 +5,8 @@
 
     /// 개발 빌드 전용. 미러링은 값을 써 본 필드만 CloudKit 스키마에 만들기 때문에, Production 배포 전에 한 번 돌려
     /// `HanjanSchema.models` 의 모든 레코드 타입·필드·관계를 Development 스키마에 만든다.
-    /// iCloud 로그인한 기기에서 `-initCloudKitSchema` 실행 인자로 켠다. 출시 빌드에는 포함되지 않는다.
+    /// iCloud 로그인한 시뮬레이터에서 `-initCloudKitSchema` 실행 인자로 켠다. 출시 빌드에는 포함되지 않는다.
+    /// 실제 기록이 있는 아이폰에서는 Debug 로 실행하지 않는다 — 그 기록이 Development 환경으로 올라갈 수 있다.
     /// 앱의 기록 저장소는 열지 않고 임시 디렉터리의 빈 저장소만 쓴다.
     enum CloudKitSchemaInitializer {
         static func run() {
