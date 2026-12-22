@@ -13,6 +13,12 @@ import UserNotifications
     private let connectivity: ConnectivityService
 
     init() {
+        #if DEBUG
+            // 앱 컨테이너를 열기 전에 끝내야 두 저장소가 동시에 미러링하지 않는다.
+            if ProcessInfo.processInfo.arguments.contains("-initCloudKitSchema") {
+                CloudKitSchemaInitializer.run()
+            }
+        #endif
         container = PersistenceContainerFactory.make(for: HanjanSchema.models)
         let archive = SessionArchive(context: container.mainContext)
         do { try archive.seedPresetsIfNeeded() } catch { NSLog("프리셋 저장 실패: %@", String(describing: error)) }
