@@ -177,7 +177,7 @@ HOW TO TEST (iPhone only, no Apple Watch needed)
 1. Go through the 4-page introduction with "다음" (Next) and finish with "시작하기" (Get Started). Pages 2 and 3 can be skipped with "건너뛰기" (Skip). Notifications and location are optional.
 2. On the Home tab, tap "시작" (Start).
 3. Tap "한 잔" (One drink) to log a drink, and "취소" (Undo) to remove it.
-4. Tap the "짠 1" (Toast) button at the top right to switch Toast Mode.
+4. Tap the "짠 1" (Toast) button at the top right to switch Toast Mode. On turns when you are not meant to drink, the "한 잔" button changes to "짠만" (toast only).
 5. Tap "종료" (End) at the top left, then "종료" again to confirm. The record appears in the "기록" (Records) tab.
 
 PRIVACY
