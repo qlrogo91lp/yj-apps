@@ -11,6 +11,7 @@ struct LimitNotifier {
         }
         let content = UNMutableNotificationContent()
         content.body = message
+        content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 }

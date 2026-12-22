@@ -62,6 +62,11 @@ final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotific
         return true
     }
 
+    /// 앱이 화면에 떠 있으면 시스템이 알림을 숨긴다. 잔을 누르는 순간의 한도 알림이 보이도록 직접 띄운다.
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
     nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let raw = response.notification.request.content.userInfo["sessionId"] as? String, let id = UUID(uuidString: raw) else { return }
         await MainActor.run { ReviewRouter.shared.sessionId = id }
