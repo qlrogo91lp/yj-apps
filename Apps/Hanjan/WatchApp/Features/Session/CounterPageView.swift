@@ -13,6 +13,10 @@ struct CounterPageView: View {
         LimitLevel.of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit) == .exceeded
     }
 
+    private var kindName: String {
+        kinds.first(where: { $0.id == session.currentKindId })?.name ?? "술"
+    }
+
     var body: some View {
         VStack(spacing: 7) {
             Spacer(minLength: 0)
@@ -33,15 +37,12 @@ struct CounterPageView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { picking = true } label: {
-                    HStack(spacing: 3) {
-                        Text(kinds.first(where: { $0.id == session.currentKindId })?.name ?? "술")
-                        Image(systemName: "chevron.down")
-                    }
-                }
+                Button(kindName) { picking = true }
+                    .accessibilityLabel("술 종류 고르기")
+                    .accessibilityValue(kindName)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("짠 모드", action: onToast).foregroundStyle(session.toast.every == nil ? Color.white : BrandColor.amber)
+                ToastButton(every: session.toast.every, action: onToast)
             }
         }
         .sheet(isPresented: $picking) { KindPickerView(kinds: kinds, selected: session.currentKindId) { id in onSelect(id); picking = false } }
