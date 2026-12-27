@@ -32,8 +32,8 @@ struct SummaryPageView: View {
     private func info(_ summary: SessionSummary, compact: Bool) -> some View {
         let number = Font.system(size: (compact ? 32 : 40) * textScale, weight: .bold)
         let unit = Font.system(size: (compact ? 17 : 20) * textScale, weight: .semibold)
-        let minutes = Text("\(Text("\(summary.minutes)").font(number))\(Text("분").font(unit))")
-        let elapsed = summary.hours.map { hours in
+        let minutes = Text("\(Text("\(summary.elapsed.minutes)").font(number))\(Text("분").font(unit))")
+        let elapsed = summary.elapsed.hours.map { hours in
             Text("\(Text("\(hours)").font(number))\(Text("시간").font(unit)) \(minutes)")
         } ?? minutes
         return VStack(spacing: 0) {

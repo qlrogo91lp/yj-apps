@@ -17,9 +17,8 @@ struct HomeView: View {
                     VStack(spacing: 0) {
                         Spacer()
                         TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                            let minutes = max(0, Int(timeline.date.timeIntervalSince(session.startedAt) / 60))
                             VStack(spacing: 4) {
-                                Text("\(minutes / 60)시간 \(minutes % 60)분")
+                                Text(ElapsedTime(since: session.startedAt, now: timeline.date).text)
                                     .font(.system(size: 22, weight: .bold))
                                 Text("\(ClockFormat.string(session.startedAt)) 시작")
                                     .font(.system(size: 17)).foregroundStyle(.secondary)

@@ -17,17 +17,17 @@ struct SessionSummaryTests {
     }
 
     @Test func underOneHour_showsMinutesOnly() {
-        #expect(summary(after: 24).hours == nil)
-        #expect(summary(after: 24).minutes == 24)
+        #expect(summary(after: 24).elapsed.hours == nil)
+        #expect(summary(after: 24).elapsed.minutes == 24)
     }
 
     @Test func overTenHours_keepsBothParts() {
-        #expect(summary(after: 11 * 60 + 5).hours == 11)
-        #expect(summary(after: 11 * 60 + 5).minutes == 5)
+        #expect(summary(after: 11 * 60 + 5).elapsed.hours == 11)
+        #expect(summary(after: 11 * 60 + 5).elapsed.minutes == 5)
     }
 
     @Test func clockBeforeStart_isZeroMinutes() {
-        #expect(summary(after: -3).minutes == 0)
+        #expect(summary(after: -3).elapsed.minutes == 0)
     }
 
     @Test func spokenText_readsElapsedStartAndCounts() {
