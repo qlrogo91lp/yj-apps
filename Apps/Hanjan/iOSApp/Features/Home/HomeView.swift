@@ -45,7 +45,7 @@ struct HomeView: View {
                             Button("종료") { confirmEnd = true }.foregroundStyle(BrandColor.danger)
                         }
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button(ToastButtonTitle.text(every: session.toast.every), action: store.cycleToast)
+                            Button(action: store.cycleToast) { ToastButtonLabel(every: session.toast.every) }
                                 .foregroundStyle(session.toast.every == nil ? .white : BrandColor.amber)
                         }
                     }
