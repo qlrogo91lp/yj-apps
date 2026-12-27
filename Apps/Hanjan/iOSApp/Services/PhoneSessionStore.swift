@@ -14,6 +14,8 @@ import Foundation
     }
 
     var onChange: ((LiveSession?) -> Void)?
+    /// 끝난 술자리가 기록으로 남았을 때 그 기록의 id 를 알린다. 마신 잔이 0잔이면 부르지 않는다.
+    var onRecordEnded: ((UUID) -> Void)?
     private let defaults: UserDefaults
     private let endedKey = "hanjan.phone.endedSessionIds"
     private let connectivity: ConnectivityService
@@ -120,7 +122,11 @@ import Foundation
     /// 끝난 술자리를 저장한다. 마신 잔이 0잔이면 그 술자리의 기록만 지우고 남기지 않는다. 기록이 남으면 true.
     @discardableResult private func store(ended value: LiveSession) -> Bool {
         save(value)
-        guard let record = try? archive.record(owning: value.id), record.ledger.drinkEntries.isEmpty else { return true }
+        guard let record = try? archive.record(owning: value.id) else { return true }
+        guard record.ledger.drinkEntries.isEmpty else {
+            if record.endedAt != nil { onRecordEnded?(record.id) }
+            return true
+        }
         var empty = value
         empty.ledger.merge(record.ledger)
         empty.mergedSessionIds.formUnion(record.mergedSessionIds.union([record.id]).subtracting([value.id]))

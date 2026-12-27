@@ -137,7 +137,7 @@ struct ReviewFormView: View {
         memo = session.memo ?? ""
         // 장소가 비어 있고 좌표가 있으면 역지오코딩으로 채운다. 그사이 사용자가 적었으면 덮지 않는다.
         if placeName.isEmpty, let latitude = session.latitude, let longitude = session.longitude,
-           let name = await PlaceNameLookup.name(latitude: latitude, longitude: longitude), placeName.isEmpty
+           let name = await PlaceNameFiller.shared.name(for: sessionId, latitude: latitude, longitude: longitude), placeName.isEmpty
         {
             placeName = name
         }
