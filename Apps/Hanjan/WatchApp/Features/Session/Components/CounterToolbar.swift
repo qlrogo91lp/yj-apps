@@ -13,21 +13,28 @@ struct CounterToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button(action: onPickKind) {
-                // 화살표를 뺀 만큼 여백을 둬 누르는 영역과 캡슐 모양을 유지한다.
-                Text(kindName).padding(.horizontal, 8)
+            if isHidden {
+                placeholder(kindName)
+            } else {
+                Button(action: onPickKind) {
+                    // 화살표를 뺀 만큼 여백을 둬 누르는 영역과 캡슐 모양을 유지한다.
+                    Text(kindName).padding(.horizontal, 8)
+                }
+                .accessibilityLabel("술 종류 고르기")
+                .accessibilityValue(kindName)
             }
-            .accessibilityLabel("술 종류 고르기")
-            .accessibilityValue(kindName)
-            .opacity(isHidden ? 0 : 1)
-            .disabled(isHidden)
-            .accessibilityHidden(isHidden)
         }
         ToolbarItem(placement: .topBarTrailing) {
-            ToastButton(every: every, action: onToast)
-                .opacity(isHidden ? 0 : 1)
-                .disabled(isHidden)
-                .accessibilityHidden(isHidden)
+            if isHidden {
+                placeholder(ToastButtonTitle.text(every: 2))
+            } else {
+                ToastButton(every: every, action: onToast)
+            }
         }
+    }
+
+    /// 버튼 자리만 차지한다. 버튼을 투명하게 하면 시스템이 그리는 캡슐 배경이 남아서, 버튼이 아닌 보이지 않는 글자를 둔다.
+    private func placeholder(_ text: String) -> some View {
+        Text(text).hidden().accessibilityHidden(true)
     }
 }
