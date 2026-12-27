@@ -100,6 +100,16 @@ import Testing
         #expect(value.message == "짠만 했어요")
     }
 
+    @Test func defaultTimer_returnsToRatioAfterTwoSeconds() async throws {
+        let value = ToastNotice()
+        value.sessionChanged(live(every: 3))
+        value.drank(entry(1, toast: true))
+        try await Task.sleep(for: .seconds(1))
+        #expect(value.message == "짠만 했어요")
+        try await Task.sleep(for: .seconds(2))
+        #expect(value.message == "3번 중 1번만 마셔요")
+    }
+
     @Test func endedOrNewSession_saysNothingAboutOff() {
         let value = notice(showing: live(every: 3))
         value.sessionChanged(nil)

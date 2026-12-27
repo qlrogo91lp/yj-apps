@@ -3,7 +3,7 @@ import Foundation
 
 /// 짠 모드 동그라미 아래의 문구. 켜져 있는 동안 비율을 계속 보이고, 누른 직후의 안내가 잠깐 그 자리를 쓴다.
 @MainActor final class ToastNotice: ObservableObject {
-    typealias Schedule = (@escaping @MainActor () -> Void) -> Void
+    typealias Schedule = @MainActor (@escaping @MainActor () -> Void) -> Void
 
     @Published private var transient: String?
     @Published private var every: Int?
