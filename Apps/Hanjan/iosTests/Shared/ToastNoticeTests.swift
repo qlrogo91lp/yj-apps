@@ -24,17 +24,16 @@ import Testing
 
     @Test func toastOn_keepsShowingRatio() {
         #expect(notice(showing: live(every: 2)).message == "2번 중 1번만 마셔요")
-        #expect(notice(showing: live(every: 3)).message == "3번 중 1번만 마셔요")
         #expect(notice(showing: live(every: nil)).message == nil)
         #expect(timers.expirations.isEmpty)
     }
 
     @Test func toastOnlyTap_returnsToRatioAfterExpiry() {
-        let value = notice(showing: live(every: 3))
+        let value = notice(showing: live(every: 2))
         value.drank(entry(1, toast: true))
         #expect(value.message == "짠만 했어요")
         timers.expirations[0]()
-        #expect(value.message == "3번 중 1번만 마셔요")
+        #expect(value.message == "2번 중 1번만 마셔요")
     }
 
     @Test func undo_namesWhatWasRemoved() {
@@ -46,13 +45,13 @@ import Testing
     }
 
     @Test func repeatedTaps_earlierExpiryDoesNotCutLaterMessage() {
-        let value = notice(showing: live(every: 3))
+        let value = notice(showing: live(every: 2))
         value.drank(entry(1, toast: true))
         value.undid(entry(1, toast: true))
         timers.expirations[0]()
         #expect(value.message == "짠만 취소됨")
         timers.expirations[1]()
-        #expect(value.message == "3번 중 1번만 마셔요")
+        #expect(value.message == "2번 중 1번만 마셔요")
     }
 
     @Test func drinkTap_replacesStaleToastOnlyMessage() {
@@ -72,17 +71,17 @@ import Testing
     }
 
     /// 이 기기에서 눌렀든 상대 기기에서 바꿨든 세션이 바뀐 것만 본다.
-    @Test func modeChange_replacesPendingMessageWithNewRatio() {
-        var current = live(every: 2)
+    @Test func modeChange_replacesPendingMessageWithRatio() {
+        var current = live(every: nil)
         let value = notice(showing: current)
-        value.drank(entry(1, toast: true))
-        current.setToast(every: 3, at: current.startedAt.addingTimeInterval(2))
+        value.undid(entry(1))
+        current.setToast(every: 2, at: current.startedAt.addingTimeInterval(2))
         value.sessionChanged(current)
-        #expect(value.message == "3번 중 1번만 마셔요")
+        #expect(value.message == "2번 중 1번만 마셔요")
     }
 
     @Test func turningOff_saysOffThenDisappears() {
-        var current = live(every: 3)
+        var current = live(every: 2)
         let value = notice(showing: current)
         current.setToast(every: nil, at: current.startedAt.addingTimeInterval(1))
         value.sessionChanged(current)
@@ -92,7 +91,7 @@ import Testing
     }
 
     @Test func sameModeUpdate_keepsPendingMessage() {
-        var current = live(every: 3)
+        var current = live(every: 2)
         let value = notice(showing: current)
         value.drank(entry(1, toast: true))
         current.ledger.add(entry(2, toast: true))
@@ -102,16 +101,16 @@ import Testing
 
     @Test func defaultTimer_returnsToRatioAfterTwoSeconds() async throws {
         let value = ToastNotice()
-        value.sessionChanged(live(every: 3))
+        value.sessionChanged(live(every: 2))
         value.drank(entry(1, toast: true))
         try await Task.sleep(for: .seconds(1))
         #expect(value.message == "짠만 했어요")
         try await Task.sleep(for: .seconds(2))
-        #expect(value.message == "3번 중 1번만 마셔요")
+        #expect(value.message == "2번 중 1번만 마셔요")
     }
 
     @Test func endedOrNewSession_saysNothingAboutOff() {
-        let value = notice(showing: live(every: 3))
+        let value = notice(showing: live(every: 2))
         value.sessionChanged(nil)
         #expect(value.message == nil)
         value.sessionChanged(live(every: nil))

@@ -20,7 +20,7 @@ import SwiftUI
                     sessionStore.tapMain()
                     sessionStore.selectKind(DrinkPresets.soju.id)
                 }
-                if demo == .toast3 { sessionStore.cycleToast(); sessionStore.cycleToast() }
+                if demo == .toast { sessionStore.cycleToast() }
             }
         #endif
         _store = StateObject(wrappedValue: sessionStore)

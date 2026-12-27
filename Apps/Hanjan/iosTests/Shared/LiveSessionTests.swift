@@ -3,18 +3,6 @@ import Foundation
 import Testing
 
 struct LiveSessionTests {
-    @Test func toastEvery3_fillsOneDotPerToastOnlyAndEmptiesAfterDrink() {
-        var s = session(); s.setToast(every: 3, at: s.startedAt)
-        for turn in 1 ... 9 {
-            let filled = (turn - 1) % 3
-            #expect(s.toastProgress == ToastProgress(filled: filled, total: 2))
-            #expect(s.toastProgress?.isDrinkTurn == (filled == 2))
-            tap(&s, turn)
-        }
-        #expect(s.toastProgress?.filled == 0)
-        #expect(s.ledger.drinkEntries.count == 3)
-    }
-
     @Test func toastEvery2_alternatesOneDot() {
         var s = session(); s.setToast(every: 2, at: s.startedAt)
         #expect(s.toastProgress == ToastProgress(filled: 0, total: 1))
@@ -25,21 +13,19 @@ struct LiveSessionTests {
         #expect(s.toastProgress == ToastProgress(filled: 0, total: 1))
     }
 
-    @Test func toastEvery3_undoMovesTurnBackOneStep() throws {
-        var s = session(); s.setToast(every: 3, at: s.startedAt)
-        for turn in 1 ... 3 {
-            tap(&s, turn)
-        }
+    @Test func toastEvery2_undoMovesTurnBackOneStep() throws {
+        var s = session(); s.setToast(every: 2, at: s.startedAt)
+        tap(&s, 1)
+        tap(&s, 2)
         try s.ledger.remove(id: #require(s.ledger.last?.id))
-        #expect(s.toastProgress == ToastProgress(filled: 2, total: 2))
+        #expect(s.toastProgress == ToastProgress(filled: 1, total: 1))
         try s.ledger.remove(id: #require(s.ledger.last?.id))
-        #expect(s.toastProgress == ToastProgress(filled: 1, total: 2))
+        #expect(s.toastProgress == ToastProgress(filled: 0, total: 1))
     }
 
     @Test func toastDotsLabel_saysToastOnlyCountUntilDrinkTurn() {
-        #expect(ToastDotsLabel.text(filled: 0, total: 2) == "짠만 2번 중 0번")
-        #expect(ToastDotsLabel.text(filled: 1, total: 2) == "짠만 2번 중 1번")
-        #expect(ToastDotsLabel.text(filled: 2, total: 2) == "한 잔 마실 차례")
+        #expect(ToastDotsLabel.text(filled: 0, total: 1) == "짠만 1번 중 0번")
+        #expect(ToastDotsLabel.text(filled: 1, total: 1) == "한 잔 마실 차례")
     }
 
     @Test func toastOff_alwaysDrink() {
@@ -55,14 +41,14 @@ struct LiveSessionTests {
         var s = session(); for i in 1 ... 5 {
             s.ledger.add(entry(Double(i)))
         }; s.setToast(
-            every: 3,
+            every: 2,
             at: Date(timeIntervalSince1970: 6)
-        ); #expect(s.toastProgress?.filled == 0); s.ledger.add(entry(7)); s.ledger.add(entry(8)); #expect(s.toastProgress?.isDrinkTurn == true)
+        ); #expect(s.toastProgress?.filled == 0); s.ledger.add(entry(7)); #expect(s.toastProgress?.isDrinkTurn == true)
     }
 
     @Test func merging_laterToastChangeWins() {
         var a = session(); var b = a; a.setToast(every: 2, at: Date(timeIntervalSince1970: 1)); b.setToast(
-            every: 3,
+            every: nil,
             at: Date(timeIntervalSince1970: 2)
         ); #expect(a.merging(b).toast == b.toast)
     }

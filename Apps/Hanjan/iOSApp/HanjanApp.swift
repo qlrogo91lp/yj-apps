@@ -44,7 +44,7 @@ import UserNotifications
                     store.tapMain()
                     store.selectKind(DrinkPresets.soju.id)
                 }
-                if demo == .toast3 { store.cycleToast(); store.cycleToast() }
+                if demo == .toast { store.cycleToast() }
                 store.pushConfig()
             }
         #endif

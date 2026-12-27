@@ -74,7 +74,7 @@ import Foundation
 
     func cycleToast() {
         guard var current = session else { return }
-        let next: Int? = current.toast.every == nil ? 2 : (current.toast.every == 2 ? 3 : nil)
+        let next: Int? = current.toast.every == nil ? 2 : nil
         current.setToast(every: next, at: now()); session = current; changed(previous: level(current))
     }
 

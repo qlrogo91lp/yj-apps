@@ -18,9 +18,14 @@ import Testing
 
         var fromPhone = try #require(store.session)
         time.addTimeInterval(1)
-        fromPhone.setToast(every: 3, at: time)
+        fromPhone.setToast(every: nil, at: time)
         store.receive(SessionStateMessage(session: fromPhone))
-        #expect(viewModel.notice == "3번 중 1번만 마셔요")
+        #expect(viewModel.notice == "짠 모드 끔")
+
+        time.addTimeInterval(1)
+        fromPhone.setToast(every: 2, at: time)
+        store.receive(SessionStateMessage(session: fromPhone))
+        #expect(viewModel.notice == "2번 중 1번만 마셔요")
 
         viewModel.tapMain()
         #expect(viewModel.notice == "짠만 했어요")

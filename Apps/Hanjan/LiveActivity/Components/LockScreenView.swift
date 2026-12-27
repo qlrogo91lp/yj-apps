@@ -35,4 +35,4 @@ struct LockScreenView: View {
     }
 }
 
-#Preview { LockScreenView(state: .init(kindName: "소주", equivalent: 5, limit: 8, toastFilled: 0, toastTotal: 2, toastOnly: true)) }
+#Preview { LockScreenView(state: .init(kindName: "소주", equivalent: 5, limit: 8, toastFilled: 0, toastTotal: 1, toastOnly: true)) }
