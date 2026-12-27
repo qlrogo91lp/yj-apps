@@ -41,9 +41,12 @@ struct CounterPageView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(kindName) { picking = true }
-                    .accessibilityLabel("술 종류 고르기")
-                    .accessibilityValue(kindName)
+                Button { picking = true } label: {
+                    // 화살표를 뺀 만큼 여백을 둬 누르는 영역과 캡슐 모양을 유지한다.
+                    Text(kindName).padding(.horizontal, 8)
+                }
+                .accessibilityLabel("술 종류 고르기")
+                .accessibilityValue(kindName)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 ToastButton(every: session.toast.every, action: onToast)
