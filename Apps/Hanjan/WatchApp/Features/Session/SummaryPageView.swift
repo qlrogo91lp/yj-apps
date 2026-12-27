@@ -19,10 +19,13 @@ struct SummaryPageView: View {
                     Spacer(minLength: 6)
                     Button(role: .destructive) { confirming = true } label: { Label("종료", systemImage: "stop.fill") }
                 }
+                // 페이지 점 바로 위.
+                .padding(.bottom, compact ? 14 : 18)
                 // 내용이 짧으면 종료를 아래에 붙이고, 길면 스크롤한다.
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
         }
+        .ignoresSafeArea(.container, edges: .bottom)
         .sheet(isPresented: $confirming) { EndConfirmView(onCancel: { confirming = false }, onEnd: { confirming = false; onEnd() }) }
     }
 
