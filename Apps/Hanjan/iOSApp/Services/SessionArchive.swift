@@ -29,6 +29,12 @@ import SwiftData
         try context.fetch(FetchDescriptor<SessionRecord>()).first { $0.owns(sessionId: id) }
     }
 
+    /// 0잔으로 끝난 술자리의 기록을 지운다. 삭제 이력에는 올리지 않는다 — 늦게 온 잔으로 다시 만들 수 있어야 한다.
+    func discard(_ record: SessionRecord) throws {
+        context.delete(record)
+        try context.save()
+    }
+
     func save(_ session: LiveSession) throws {
         let ids = session.mergedSessionIds.union([session.id])
         guard deletedIds.isDisjoint(with: ids) else { return }

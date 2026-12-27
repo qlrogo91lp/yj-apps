@@ -14,6 +14,7 @@ import Testing
         store.start()
         let currentId = try #require(store.session?.id)
         var ended = session(0)
+        ended.ledger.add(entry(1, sessionId: ended.id))
         ended.endedAt = Date(timeIntervalSince1970: 100)
         store.receive(ended)
         #expect(store.session?.id == currentId)

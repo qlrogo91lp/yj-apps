@@ -26,7 +26,8 @@ struct SummaryPageView: View {
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
-        .sheet(isPresented: $confirming) { EndConfirmView(onCancel: { confirming = false }, onEnd: { confirming = false; onEnd() }) }
+        .sheet(isPresented: $confirming) { EndConfirmView(isEmpty: session.ledger.drinkEntries.isEmpty, onCancel: { confirming = false },
+                                                          onEnd: { confirming = false; onEnd() }) }
     }
 
     private func info(_ summary: SessionSummary, compact: Bool) -> some View {

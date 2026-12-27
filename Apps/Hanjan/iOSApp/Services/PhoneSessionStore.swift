@@ -22,14 +22,17 @@ import Foundation
     private let now: () -> Date
     private let location = PhoneLocationService()
     private let notifier = LimitNotifier()
-    private let reminder = ReviewReminder()
+    private let reminder: any ReviewScheduling
     private var pending: PendingEntries
+    private var empties: EmptySessions
 
     init(connectivity: ConnectivityService, archive: SessionArchive, settings: AppSettings, now: @escaping () -> Date = Date.init,
-         defaults: UserDefaults = .standard)
+         defaults: UserDefaults = .standard, reminder: any ReviewScheduling = ReviewReminder())
     {
+        self.reminder = reminder
         self.connectivity = connectivity; self.archive = archive; self.settings = settings; self.now = now; self.defaults = defaults
         pending = PendingEntries(defaults: defaults)
+        empties = EmptySessions(defaults: defaults)
         session = defaults.data(forKey: "phoneLiveSession").flatMap { try? JSONDecoder().decode(LiveSession.self, from: $0) }
         connectivity.onReceive(SessionStartMessage.self) { [weak self] in self?.receive($0.session) }
         connectivity.onReceive(SessionStateMessage.self) { [weak self] in if let value = $0.session { self?.receive(value) } }
@@ -102,7 +105,7 @@ import Foundation
             rememberEnded(id)
         }
         connectivity.send(SessionEndMessage(sessionId: current.id, endedAt: date), via: .reliable)
-        save(current); if settings.alertsEnabled { reminder.schedule(sessionId: current.id, endedAt: date) }
+        close(current)
         session = nil; connectivity.send(SessionStateMessage(session: nil), via: .context); onChange?(nil)
     }
 
@@ -112,6 +115,41 @@ import Foundation
 
     private func save(_ value: LiveSession) {
         do { try archive.save(value) } catch { NSLog("한잔 저장 실패: %@", String(describing: error)) }
+    }
+
+    /// 끝난 술자리를 저장한다. 마신 잔이 0잔이면 그 술자리의 기록만 지우고 남기지 않는다. 기록이 남으면 true.
+    @discardableResult private func store(ended value: LiveSession) -> Bool {
+        save(value)
+        guard let record = try? archive.record(owning: value.id), record.ledger.drinkEntries.isEmpty else { return true }
+        var empty = value
+        empty.ledger.merge(record.ledger)
+        empty.mergedSessionIds.formUnion(record.mergedSessionIds.union([record.id]).subtracting([value.id]))
+        do {
+            try archive.discard(record)
+        } catch {
+            NSLog("한잔 빈 기록 삭제 실패: %@", String(describing: error))
+        }
+        empties.keep(empty)
+        return false
+    }
+
+    /// 저장하고, 기록이 남았으면 다음 날 회고 알림을 예약한다.
+    private func close(_ value: LiveSession) {
+        guard store(ended: value), settings.alertsEnabled, let endedAt = value.endedAt else { return }
+        reminder.schedule(sessionId: value.id, endedAt: endedAt)
+    }
+
+    /// 0잔으로 끝낸 술자리에 늦게 온 변경을 반영한다. 마신 잔이 생기면 그때 기록을 만든다.
+    private func updateEmpty(id: UUID, mutate: (inout LiveSession) -> Void) -> Bool {
+        guard var value = empties.session(owning: id) else { return false }
+        mutate(&value)
+        if value.ledger.drinkEntries.isEmpty {
+            empties.keep(value)
+        } else {
+            empties.remove(value.id)
+            close(value)
+        }
+        return true
     }
 
     private func changed(previous: LimitLevel) {
@@ -125,15 +163,13 @@ import Foundation
     func receive(_ incoming: LiveSession) {
         var incoming = incoming
         pending.merge(into: &incoming)
+        if updateEmpty(id: incoming.id, mutate: { $0.ledger.merge(incoming.ledger) }) { return }
         if let record = try? archive.record(owning: incoming.id), record.endedAt != nil {
             save(incoming); return
         }
         if incoming.endedAt != nil {
             rememberEnded(incoming.id)
-            if !(session?.owns(sessionId: incoming.id) ?? false) {
-                save(incoming)
-                if settings.alertsEnabled, let endedAt = incoming.endedAt { reminder.schedule(sessionId: incoming.id, endedAt: endedAt) }
-            }
+            if !(session?.owns(sessionId: incoming.id) ?? false) { close(incoming) }
             return
         }
         guard !(defaults.stringArray(forKey: endedKey) ?? []).contains(incoming.id.uuidString) else { return }
@@ -148,20 +184,22 @@ import Foundation
         if let ended = session?.endedAt { finish(at: ended) } else { changed(previous: before) }
     }
 
-    private func receiveEntry(_ entry: DrinkEntry) {
+    func receiveEntry(_ entry: DrinkEntry) {
         if var current = session, current.owns(sessionId: entry.sessionId) {
             let before = level(current); let old = current.ledger; current.ledger.add(entry)
             guard old != current.ledger else { return }; session = current; changed(previous: before); return
         }
-        if !updateArchived(id: entry.sessionId, mutate: { $0.add(entry) }) { pending.add(entry) }
+        if updateArchived(id: entry.sessionId, mutate: { $0.add(entry) }) { return }
+        if !updateEmpty(id: entry.sessionId, mutate: { $0.ledger.add(entry) }) { pending.add(entry) }
     }
 
-    private func receiveRemoval(sessionId: UUID, entryId: UUID) {
+    func receiveRemoval(sessionId: UUID, entryId: UUID) {
         if var current = session, current.owns(sessionId: sessionId) {
             let before = level(current); let old = current.ledger; current.ledger.remove(id: entryId)
             guard old != current.ledger else { return }; session = current; changed(previous: before); return
         }
-        if !updateArchived(id: sessionId, mutate: { $0.remove(id: entryId) }) { pending.remove(entryId, sessionId: sessionId) }
+        if updateArchived(id: sessionId, mutate: { $0.remove(id: entryId) }) { return }
+        if !updateEmpty(id: sessionId, mutate: { $0.ledger.remove(id: entryId) }) { pending.remove(entryId, sessionId: sessionId) }
     }
 
     private func updateArchived(id: UUID, mutate: (inout DrinkLedger) -> Void) -> Bool {
@@ -184,13 +222,15 @@ import Foundation
     func receiveEnd(_ message: SessionEndMessage) {
         rememberEnded(message.sessionId)
         if let current = session, current.owns(sessionId: message.sessionId) { finish(at: message.endedAt); return }
+        if empties.session(owning: message.sessionId) != nil { return }
         guard let record = try? archive.record(owning: message.sessionId) else {
             pending.end(sessionId: message.sessionId, at: message.endedAt)
             return
         }
         guard record.endedAt == nil else { return }
         let value = LiveSession(id: record.id, startedAt: record.startedAt, endedAt: message.endedAt, limit: record.limit,
-                                currentKindId: DrinkPresets.soju.id, ledger: record.ledger, mergedSessionIds: record.mergedSessionIds)
-        save(value)
+                                currentKindId: DrinkPresets.soju.id, latitude: record.latitude, longitude: record.longitude,
+                                ledger: record.ledger, mergedSessionIds: record.mergedSessionIds)
+        store(ended: value)
     }
 }

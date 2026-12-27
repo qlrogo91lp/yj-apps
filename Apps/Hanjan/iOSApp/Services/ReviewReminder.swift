@@ -1,7 +1,11 @@
 import Foundation
 import UserNotifications
 
-struct ReviewReminder {
+protocol ReviewScheduling {
+    func schedule(sessionId: UUID, endedAt: Date)
+}
+
+struct ReviewReminder: ReviewScheduling {
     static func fireDate(endedAt: Date, calendar: Calendar = .current) -> Date {
         let earliest = endedAt.addingTimeInterval(6 * 3600)
         let day = calendar.startOfDay(for: earliest)
