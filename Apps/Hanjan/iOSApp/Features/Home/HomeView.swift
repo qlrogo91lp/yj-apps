@@ -9,6 +9,7 @@ struct HomeView: View {
     var onSettings: () -> Void
     @Query(sort: \SessionRecord.startedAt, order: .reverse) private var records: [SessionRecord]
     @State private var confirmEnd = false
+    @StateObject private var notice = ToastNotice()
     var body: some View {
         NavigationStack {
             Group {
@@ -24,9 +25,9 @@ struct HomeView: View {
                                     .font(.system(size: 17)).foregroundStyle(.secondary)
                             }
                         }
-                        SessionRing(session: session).padding(.top, 16)
+                        SessionRing(session: session, notice: notice.message).padding(.top, 16)
                         Text(session.ledger.countsByKind().map { "\($0.name) \($0.count)" }.joined(separator: " · "))
-                            .font(.system(size: 15)).foregroundStyle(.secondary).padding(.top, 16)
+                            .font(.system(size: 15)).foregroundStyle(.secondary).padding(.top, 24)
                         Spacer()
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -35,7 +36,7 @@ struct HomeView: View {
                             KindChips(kinds: store.kinds, selected: session.currentKindId, onSelect: store.selectKind)
                             DrinkButtons(canUndo: session.ledger.last != nil, toastOnly: session.toastProgress.map { !$0.isDrinkTurn } ?? false,
                                          exceeded: LimitLevel.of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit) == .exceeded,
-                                         onUndo: store.undo, onDrink: store.tapMain)
+                                         onUndo: undo, onDrink: drink)
                         }
                         .padding([.horizontal, .top], 16)
                         .padding(.bottom, 24)
@@ -70,10 +71,22 @@ struct HomeView: View {
                 }
             }
             .background(BrandColor.background)
+            .onReceive(store.$session) { notice.sessionChanged($0) }
             .confirmationDialog("술자리를 종료할까요?", isPresented: $confirmEnd) {
                 Button("종료", role: .destructive, action: store.end)
             }
         }.preferredColorScheme(.dark)
+    }
+
+    private func drink() {
+        store.tapMain()
+        notice.drank(store.session?.ledger.last)
+    }
+
+    private func undo() {
+        let entry = store.session?.ledger.last
+        store.undo()
+        notice.undid(entry)
     }
 }
 

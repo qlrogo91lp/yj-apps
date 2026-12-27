@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SessionRing: View {
     let session: LiveSession
+    let notice: String?
 
     var body: some View {
         let equivalent = session.ledger.sojuEquivalent()
@@ -18,16 +19,23 @@ struct SessionRing: View {
                     Text("/ \(SojuFormat.string(session.limit))잔").font(.system(size: 22)).foregroundStyle(.secondary)
                 }
             }.frame(width: 220, height: 220)
-            if let progress = session.toastProgress {
-                HStack(spacing: 12) {
-                    ForEach(0 ..< progress.total, id: \.self) { index in
-                        Circle()
-                            .fill(index < progress.filled ? BrandColor.amber : .clear)
-                            .overlay(Circle().strokeBorder(BrandColor.amber, lineWidth: 2))
-                            .frame(width: 16, height: 16)
-                    }
-                }.accessibilityElement(children: .ignore)
-                    .accessibilityLabel(ToastDotsLabel.text(filled: progress.filled, total: progress.total))
+            VStack(spacing: 12) {
+                if let progress = session.toastProgress {
+                    HStack(spacing: 12) {
+                        ForEach(0 ..< progress.total, id: \.self) { index in
+                            Circle()
+                                .fill(index < progress.filled ? BrandColor.amber : .clear)
+                                .overlay(Circle().strokeBorder(BrandColor.amber, lineWidth: 2))
+                                .frame(width: 16, height: 16)
+                        }
+                    }.accessibilityElement(children: .ignore)
+                        .accessibilityLabel(ToastDotsLabel.text(filled: progress.filled, total: progress.total))
+                }
+                // 문구가 없어도 자리를 남겨 아래 화면이 움직이지 않게 한다.
+                Text(notice ?? " ")
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(BrandColor.amber)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityHidden(notice == nil)
             }
         }
     }

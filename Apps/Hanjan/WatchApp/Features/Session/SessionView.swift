@@ -15,7 +15,7 @@ struct SessionView: View {
                 NavigationStack {
                     TabView {
                         CounterPageView(session: session, kinds: viewModel.store.kinds, notice: viewModel.notice,
-                                        onSelect: viewModel.store.selectKind, onToast: viewModel.cycleToast,
+                                        onSelect: viewModel.store.selectKind, onToast: viewModel.store.cycleToast,
                                         onUndo: viewModel.undo, onDrink: viewModel.tapMain)
                         SummaryPageView(session: session, now: viewModel.currentTime, onEnd: viewModel.store.end)
                     }.tabViewStyle(.page)

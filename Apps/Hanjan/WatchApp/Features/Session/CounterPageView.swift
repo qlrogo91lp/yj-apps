@@ -30,7 +30,11 @@ struct CounterPageView: View {
                 }.accessibilityElement(children: .ignore)
                     .accessibilityLabel(ToastDotsLabel.text(filled: progress.filled, total: progress.total))
             }
-            if let notice { Text(notice).font(.caption2).foregroundStyle(BrandColor.amber).lineLimit(1) }
+            // 문구가 없어도 자리를 남겨 숫자 · 막대 · 버튼이 움직이지 않게 한다.
+            Text(notice ?? " ")
+                .font(.caption2).foregroundStyle(BrandColor.amber)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityHidden(notice == nil)
             Spacer(minLength: 0)
             DrinkButtons(canUndo: session.ledger.last != nil, toastOnly: session.toastProgress.map { !$0.isDrinkTurn } ?? false,
                          exceeded: exceeded, onUndo: onUndo, onDrink: onDrink)
