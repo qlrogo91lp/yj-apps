@@ -18,7 +18,8 @@ struct LockScreenView: View {
                             ForEach(0 ..< total, id: \.self) { index in
                                 Circle().fill(index < filled ? BrandColor.amber : BrandColor.amber.opacity(0.2)).frame(width: 10, height: 10)
                             }
-                        }.accessibilityLabel("\(total)번 중 \(filled)번째")
+                        }.accessibilityElement(children: .ignore)
+                            .accessibilityLabel(ToastDotsLabel.text(filled: filled, total: total))
                     }
                 }
                 Spacer()
@@ -34,4 +35,4 @@ struct LockScreenView: View {
     }
 }
 
-#Preview { LockScreenView(state: .init(kindName: "소주", equivalent: 5, limit: 8, toastFilled: 1, toastTotal: 3, toastOnly: true)) }
+#Preview { LockScreenView(state: .init(kindName: "소주", equivalent: 5, limit: 8, toastFilled: 0, toastTotal: 2, toastOnly: true)) }

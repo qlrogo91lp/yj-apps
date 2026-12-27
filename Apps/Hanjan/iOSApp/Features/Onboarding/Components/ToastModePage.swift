@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 온보딩 ③ 짠 모드. 기기와 무관한 카드 3컷: 점 1/3 `짠만` → 2/3 `짠만` → 3/3 `한 잔`.
+/// 온보딩 ③ 짠 모드. 기기와 무관한 카드 3컷: ○○ `짠만` → ●○ `짠만` → ●● `한 잔`.
 struct ToastModePage: View {
     var body: some View {
         VStack(spacing: 24) {
@@ -14,9 +14,9 @@ struct ToastModePage: View {
             }
             .multilineTextAlignment(.center)
             HStack(spacing: 10) {
-                ToastStepCard(filled: 1, total: 3)
-                ToastStepCard(filled: 2, total: 3)
-                ToastStepCard(filled: 3, total: 3)
+                ToastStepCard(filled: 0, total: 2)
+                ToastStepCard(filled: 1, total: 2)
+                ToastStepCard(filled: 2, total: 2)
             }
             Text("점이 다 차면 마실 차례입니다.")
                 .font(.system(size: 17, weight: .semibold))
@@ -54,7 +54,7 @@ private struct ToastStepCard: View {
                 .padding(.vertical, 8)
                 .background(isDrinkTurn ? BrandColor.amber : Color.clear, in: Capsule())
                 .overlay(Capsule().strokeBorder(BrandColor.amber, lineWidth: isDrinkTurn ? 0 : 1))
-            Text("\(filled)번째 짠")
+            Text("\(filled + 1)번째 짠")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
@@ -62,7 +62,7 @@ private struct ToastStepCard: View {
         .frame(maxWidth: .infinity)
         .background(BrandColor.surface, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(filled)번째 짠, \(isDrinkTurn ? "한 잔 마실 차례" : "짠만")")
+        .accessibilityLabel("\(filled + 1)번째 짠, \(isDrinkTurn ? "한 잔 마실 차례" : "짠만")")
     }
 }
 

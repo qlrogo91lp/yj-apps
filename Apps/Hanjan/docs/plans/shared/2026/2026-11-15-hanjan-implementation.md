@@ -41,7 +41,7 @@
 - 다음 날 회고 알림: 세션 종료 후 6시간 이상 지난 가장 이른 오전 10:00
 - 경과 시간은 타이머로 세지 않는다. `startedAt` 에서 계산해 **분 단위**("1시간 12분")로 보이고 화면이 켜져 있는 동안 1분마다 갱신한다. 폰과 워치가 각자 계산한다
 - 캘린더·통계에서 세션의 날짜는 **시작 시각** 기준
-- 짠 모드: 세션은 항상 끔으로 시작하고 **진행 중 입력 화면에서** 켠다 (`every` = nil(끔) · 2 · 3). 시작 화면에는 선택이 없다. **바꾼 시각 이후에 누른 횟수**로 차례를 계산하고 **주기의 마지막 차례에만 마신다** — 바꾸면 점이 1번부터 다시 시작한다. 양쪽 기기 중 나중에 바꾼 설정이 이긴다.
+- 짠 모드: 세션은 항상 끔으로 시작하고 **진행 중 입력 화면에서** 켠다 (`every` = nil(끔) · 2 · 3). 시작 화면에는 선택이 없다. **바꾼 시각 이후에 누른 횟수**로 차례를 계산하고 **주기의 마지막 차례에만 마신다** — 바꾸면 점이 모두 빈 상태에서 다시 시작한다. 점은 **마시지 않고 짠만 한 횟수**이고 개수는 `every - 1` 이다. 양쪽 기기 중 나중에 바꾼 설정이 이긴다.
   `짠만` 은 알코올 0 인 기록으로 장부에 남는다. 한도·통계·술별 잔 수는 실제 마신 잔만 센다
 
 ## Review Focus
@@ -192,8 +192,8 @@ struct DrinkLedger {
 struct LiveSession: Identifiable { let id: UUID; let startedAt: Date; var endedAt: Date?; var limit: Double; var currentKindId: UUID
     var toast: ToastSetting                          // struct ToastSetting { let every: Int? /* nil 끔, 2, 3 */; let changedAt: Date }
     mutating func setToast(every: Int?, at: Date)
-    var toastProgress: ToastProgress?                // 다음에 누를 차례. struct ToastProgress { filled: Int; total: Int; var isDrinkTurn: Bool { filled == total } }
-                                                     // filled = (loggedAt > toast.changedAt 인 activeEntries 수) % every + 1. 끔이면 nil
+    var toastProgress: ToastProgress?                // 짠 모드 점. struct ToastProgress { filled: Int; total: Int; var isDrinkTurn: Bool { filled == total } }
+                                                     // filled = (loggedAt > toast.changedAt 인 activeEntries 수) % every, total = every - 1. 끔이면 nil
     func makeEntry(id: UUID, at: Date, kind: DrinkKind, source: DrinkEntry.Source) -> DrinkEntry   // 차례에 따라 한 잔 또는 짠만
     var latitude: Double?; var longitude: Double?; var ledger: DrinkLedger
     var lastActivityAt: Date                         // 마지막 잔 시각, 없으면 startedAt
@@ -250,7 +250,7 @@ func test_zeroAbvKind_addsZeroGrams()        { /* abv 0 → totalGrams 변화 �
 func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 → totalGrams == soju.g, drinkEntries.count 1, activeEntries.count 3, last 는 짠만일 수 있다 */ }
 ```
 
-`LiveSessionTests`: `test_toastEvery3_drinksOnThirdTap`(0개 → filled 1 짠만, 1개 → filled 2 짠만, 2개 → filled 3 한 잔, 3개 → 다시 filled 1), `test_toastEvery2_undoRestoresTurn`(짠만·한 잔 뒤 취소 → 다시 한 잔 차례), `test_toastOff_alwaysDrink`(toastProgress nil, makeEntry 는 항상 한 잔), `test_setToastMidSession_restartsCycle`(끔으로 5잔 뒤 every 3 으로 바꾸면 filled 1, 그 뒤 2번 누르면 filled 3 한 잔 차례), `test_merging_laterToastChangeWins`, `test_lateEntryAfterEnd_mergesIntoEndedSession`, `test_absorbing_keepsEarlierIdAndAllEntries`(양쪽 잔 수 합 == 결과 잔 수, 결과 id == 이른 쪽), `test_shouldAutoEnd_after3HoursFromLastEntry`(2:59 false, 3:00 true)
+`LiveSessionTests`: `test_toastEvery3_drinksOnThirdTap`(0개 → filled 0 짠만, 1개 → filled 1 짠만, 2개 → filled 2 한 잔, 3개 → 다시 filled 0), `test_toastEvery2_undoRestoresTurn`(짠만·한 잔 뒤 취소 → 다시 한 잔 차례), `test_toastOff_alwaysDrink`(toastProgress nil, makeEntry 는 항상 한 잔), `test_setToastMidSession_restartsCycle`(끔으로 5잔 뒤 every 3 으로 바꾸면 filled 0, 그 뒤 2번 누르면 filled 2 한 잔 차례), `test_merging_laterToastChangeWins`, `test_lateEntryAfterEnd_mergesIntoEndedSession`, `test_absorbing_keepsEarlierIdAndAllEntries`(양쪽 잔 수 합 == 결과 잔 수, 결과 id == 이른 쪽), `test_shouldAutoEnd_after3HoursFromLastEntry`(2:59 false, 3:00 true)
 `LimitLevelTests`: limit 8 → 6.3 normal, 6.4 warning, 8.0 reached, 8.1 exceeded / limit 0 → 크래시 없이 limit 1 로 취급 / `crossed(.normal,.warning) == .warning`, `crossed(.warning,.warning) == nil`, `crossed(.reached,.exceeded) == nil`
 `SojuFormatTests`: 5.0→"5", 7.4→"7.5", 7.24→"7", .nan→"0"
 `MessageRoundTripTests`: 메시지 6종 모두 `Type(from: m.toDictionary()) == m`, 잔 30개가 든 `SessionStateMessage` 포함
@@ -335,7 +335,7 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] 테스트 먼저: `KindValidation.validate(name:abv:volumeML:) -> Result<Void, KindValidationError>` — 이름 공백만 → 실패 / abv 0 이하 또는 100 초과 → 실패 / 용량 0 이하 또는 2000 초과 → 실패 / 정상값 통과
 - [ ] 술 목록: 프리셋은 수정만(삭제 불가), 사용자 추가는 삭제 가능. 편집 화면에 "소주 약 N잔" 미리보기
 - [ ] 한도: 1~30, 0.5 단위 스테퍼
-- [ ] 온보딩 4장: ① "평소 주량은 소주 몇 잔인가요?"(기본 8) ② "폰에서도, 워치에서도" — 폰과 워치 미니 화면을 나란히(같은 `5 / 8잔`), "어느 쪽에서 눌러도 같이 올라가요.", "워치가 없어도 폰만으로 쓸 수 있어요." ③ 짠 모드 — 제목 "친구와 속도가 달라도 괜찮아요", 기기와 무관한 카드 3컷(점 1/3 `짠만` → 2/3 `짠만` → 3/3 `한 잔`), 강조 문장 "점이 다 차면 마실 차례입니다." ④ 알림·위치 권한 — 이유 한 줄씩 보이고 버튼을 눌렀을 때만 시스템 권한 창을 띄운다. 건너뛰기 가능
+- [ ] 온보딩 4장: ① "평소 주량은 소주 몇 잔인가요?"(기본 8) ② "폰에서도, 워치에서도" — 폰과 워치 미니 화면을 나란히(같은 `5 / 8잔`), "어느 쪽에서 눌러도 같이 올라가요.", "워치가 없어도 폰만으로 쓸 수 있어요." ③ 짠 모드 — 제목 "친구와 속도가 달라도 괜찮아요", 기기와 무관한 카드 3컷(○○ `짠만` → ●○ `짠만` → ●● `한 잔`), 강조 문장 "점이 다 차면 마실 차례입니다." ④ 알림·위치 권한 — 이유 한 줄씩 보이고 버튼을 눌렀을 때만 시스템 권한 창을 띄운다. 건너뛰기 가능
 - [ ] 검증: T3 와 같은 테스트 명령
 
 ### Task 6: 컴플리케이션
@@ -399,7 +399,7 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] 폰을 두고 멀어져 워치로 3잔 → 돌아오면 폰에 3잔이 합쳐진다. 그사이 폰에서 누른 잔도 사라지지 않는다
 - [ ] 양쪽에서 번갈아 취소 — 0 아래로 안 내려가고 양쪽 숫자가 같다
 - [ ] 짠 모드 3번 중 1번으로 9번 누르면 3잔. 중간에 취소하면 차례가 한 칸 돌아간다. 폰과 워치의 점·버튼 글자가 같다
-- [ ] 워치에서 `짠` 캡슐로 짠 모드를 켜면 폰도 따라 바뀌고 점이 1번부터 시작한다. 끄면 양쪽 버튼이 `한 잔` 으로 돌아온다
+- [ ] 워치에서 `짠` 캡슐로 짠 모드를 켜면 폰도 따라 바뀌고 점이 모두 빈 상태에서 시작한다. 끄면 양쪽 버튼이 `한 잔` 으로 돌아온다
 - [ ] 한도 80% · 100% 에서 알림과 햅틱. 초과 시 빨강
 - [ ] 컴플리케이션 숫자가 한 잔마다 바뀐다. 시계 화면에서 눌러 앱으로 들어간다
 - [ ] 잠금화면 `한 잔` 버튼

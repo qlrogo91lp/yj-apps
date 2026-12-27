@@ -23,7 +23,8 @@ struct CounterPageView: View {
                     ForEach(0 ..< progress.total, id: \.self) { index in
                         Circle().fill(index < progress.filled ? BrandColor.amber : BrandColor.amber.opacity(0.25)).frame(width: 10, height: 10)
                     }
-                }.accessibilityLabel("\(progress.total)번 중 \(progress.filled)번째")
+                }.accessibilityElement(children: .ignore)
+                    .accessibilityLabel(ToastDotsLabel.text(filled: progress.filled, total: progress.total))
             }
             if let notice { Text(notice).font(.caption2).foregroundStyle(BrandColor.amber).lineLimit(1) }
             Spacer(minLength: 0)

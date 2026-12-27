@@ -3,28 +3,43 @@ import Foundation
 import Testing
 
 struct LiveSessionTests {
-    @Test func toastEvery3_drinksOnThirdTap() {
-        var s = session(); s
-            .setToast(every: 3, at: Date(timeIntervalSince1970: 0)); for i in 1 ... 3
-        {
-            #expect(s.toastProgress?.filled == i); let e = s.makeEntry(
-                id: UUID(),
-                at: Date(timeIntervalSince1970: Double(i)),
-                kind: DrinkPresets.soju,
-                source: .phone
-            ); #expect(e.isToastOnly == (i != 3)); s.ledger.add(e)
-        }; #expect(s.toastProgress?.filled == 1)
+    @Test func toastEvery3_fillsOneDotPerToastOnlyAndEmptiesAfterDrink() {
+        var s = session(); s.setToast(every: 3, at: s.startedAt)
+        for turn in 1 ... 9 {
+            let filled = (turn - 1) % 3
+            #expect(s.toastProgress == ToastProgress(filled: filled, total: 2))
+            #expect(s.toastProgress?.isDrinkTurn == (filled == 2))
+            tap(&s, turn)
+        }
+        #expect(s.toastProgress?.filled == 0)
+        #expect(s.ledger.drinkEntries.count == 3)
     }
 
-    @Test func toastEvery2_undoRestoresTurn() throws {
-        var s = session(); s.setToast(every: 2, at: s.startedAt); for i in 1 ... 2 {
-            s.ledger.add(s.makeEntry(
-                id: UUID(),
-                at: s.startedAt.addingTimeInterval(Double(i)),
-                kind: DrinkPresets.soju,
-                source: .phone
-            ))
-        }; try s.ledger.remove(id: #require(s.ledger.last?.id)); #expect(s.toastProgress?.isDrinkTurn == true)
+    @Test func toastEvery2_alternatesOneDot() {
+        var s = session(); s.setToast(every: 2, at: s.startedAt)
+        #expect(s.toastProgress == ToastProgress(filled: 0, total: 1))
+        tap(&s, 1)
+        #expect(s.toastProgress == ToastProgress(filled: 1, total: 1))
+        #expect(s.toastProgress?.isDrinkTurn == true)
+        tap(&s, 2)
+        #expect(s.toastProgress == ToastProgress(filled: 0, total: 1))
+    }
+
+    @Test func toastEvery3_undoMovesTurnBackOneStep() throws {
+        var s = session(); s.setToast(every: 3, at: s.startedAt)
+        for turn in 1 ... 3 {
+            tap(&s, turn)
+        }
+        try s.ledger.remove(id: #require(s.ledger.last?.id))
+        #expect(s.toastProgress == ToastProgress(filled: 2, total: 2))
+        try s.ledger.remove(id: #require(s.ledger.last?.id))
+        #expect(s.toastProgress == ToastProgress(filled: 1, total: 2))
+    }
+
+    @Test func toastDotsLabel_saysToastOnlyCountUntilDrinkTurn() {
+        #expect(ToastDotsLabel.text(filled: 0, total: 2) == "짠만 2번 중 0번")
+        #expect(ToastDotsLabel.text(filled: 1, total: 2) == "짠만 2번 중 1번")
+        #expect(ToastDotsLabel.text(filled: 2, total: 2) == "한 잔 마실 차례")
     }
 
     @Test func toastOff_alwaysDrink() {
@@ -42,7 +57,7 @@ struct LiveSessionTests {
         }; s.setToast(
             every: 3,
             at: Date(timeIntervalSince1970: 6)
-        ); #expect(s.toastProgress?.filled == 1); s.ledger.add(entry(7)); s.ledger.add(entry(8)); #expect(s.toastProgress?.isDrinkTurn == true)
+        ); #expect(s.toastProgress?.filled == 0); s.ledger.add(entry(7)); s.ledger.add(entry(8)); #expect(s.toastProgress?.isDrinkTurn == true)
     }
 
     @Test func merging_laterToastChangeWins() {
@@ -66,6 +81,16 @@ struct LiveSessionTests {
         var s = session(); s.ledger
             .add(entry(10)); #expect(!s.shouldAutoEnd(now: Date(timeIntervalSince1970: 10 + 10740))); #expect(s
                 .shouldAutoEnd(now: Date(timeIntervalSince1970: 10 + 10800)))
+    }
+
+    /// 주 버튼을 한 번 누른 것과 같다.
+    private func tap(_ s: inout LiveSession, _ turn: Int) {
+        s.ledger.add(s.makeEntry(
+            id: UUID(),
+            at: s.startedAt.addingTimeInterval(Double(turn)),
+            kind: DrinkPresets.soju,
+            source: .phone
+        ))
     }
 }
 

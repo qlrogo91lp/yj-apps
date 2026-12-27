@@ -26,7 +26,8 @@ struct SessionRing: View {
                             .overlay(Circle().strokeBorder(BrandColor.amber, lineWidth: 2))
                             .frame(width: 16, height: 16)
                     }
-                }.accessibilityLabel("\(progress.total)번 중 \(progress.filled)번째")
+                }.accessibilityElement(children: .ignore)
+                    .accessibilityLabel(ToastDotsLabel.text(filled: progress.filled, total: progress.total))
             }
         }
     }
