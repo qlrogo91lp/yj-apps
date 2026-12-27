@@ -71,7 +71,9 @@ struct HomeView: View {
             }
             .background(BrandColor.background)
             .onReceive(store.$session) { notice.sessionChanged($0) }
-            .confirmationDialog("술자리를 종료할까요?", isPresented: $confirmEnd) {
+            // confirmationDialog 는 iOS 26 부터 붙은 뷰를 가리키는 말풍선이 되어 질문과 취소가 숨는다. 가운데 alert 로 둘 다 보인다.
+            .alert("술자리를 종료할까요?", isPresented: $confirmEnd) {
+                Button("취소", role: .cancel) {}
                 Button("종료", role: .destructive, action: store.end)
             }
         }.preferredColorScheme(.dark)

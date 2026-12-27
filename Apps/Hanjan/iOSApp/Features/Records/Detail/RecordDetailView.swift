@@ -36,7 +36,7 @@ struct RecordDetailView: View {
         .sheet(isPresented: $isEditingReview) {
             ReviewFormView(sessionId: sessionId) { isEditingReview = false }
         }
-        .confirmationDialog("이 기록을 삭제할까요?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+        .alert("이 기록을 삭제할까요?", isPresented: $isConfirmingDelete) {
             Button("삭제", role: .destructive) {
                 if let session = matches.first {
                     try? RecordStore(context: modelContext).delete(session)
