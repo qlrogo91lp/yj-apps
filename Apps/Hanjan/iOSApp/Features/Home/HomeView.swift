@@ -14,41 +14,27 @@ struct HomeView: View {
         NavigationStack {
             Group {
                 if let session = store.session {
-                    VStack(spacing: 0) {
-                        Spacer()
-                        TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                            VStack(spacing: 4) {
-                                Text(ElapsedTime(since: session.startedAt, now: timeline.date).text)
-                                    .font(.system(size: 22, weight: .bold))
-                                Text("\(ClockFormat.string(session.startedAt)) 시작")
-                                    .font(.system(size: 17)).foregroundStyle(.secondary)
+                    LiveSummary(session: session, notice: notice.message)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .safeAreaInset(edge: .bottom) {
+                            VStack(spacing: 24) {
+                                KindChips(kinds: store.kinds, selected: session.currentKindId, onSelect: store.selectKind)
+                                DrinkButtons(canUndo: session.ledger.last != nil, toastOnly: session.toastProgress.map { !$0.isDrinkTurn } ?? false,
+                                             exceeded: LimitLevel.of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit) == .exceeded,
+                                             onUndo: undo, onDrink: drink)
+                            }
+                            .padding([.horizontal, .top], 16)
+                            .padding(.bottom, 24)
+                        }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("종료") { confirmEnd = true }.foregroundStyle(BrandColor.danger)
+                            }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button(action: store.cycleToast) { ToastButtonLabel(every: session.toast.every) }
+                                    .foregroundStyle(session.toast.every == nil ? .white : BrandColor.amber)
                             }
                         }
-                        SessionRing(session: session, notice: notice.message).padding(.top, 16)
-                        Text(session.ledger.countsByKind().map { "\($0.name) \($0.count)" }.joined(separator: " · "))
-                            .font(.system(size: 15)).foregroundStyle(.secondary).padding(.top, 24)
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .safeAreaInset(edge: .bottom) {
-                        VStack(spacing: 24) {
-                            KindChips(kinds: store.kinds, selected: session.currentKindId, onSelect: store.selectKind)
-                            DrinkButtons(canUndo: session.ledger.last != nil, toastOnly: session.toastProgress.map { !$0.isDrinkTurn } ?? false,
-                                         exceeded: LimitLevel.of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit) == .exceeded,
-                                         onUndo: undo, onDrink: drink)
-                        }
-                        .padding([.horizontal, .top], 16)
-                        .padding(.bottom, 24)
-                    }
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("종료") { confirmEnd = true }.foregroundStyle(BrandColor.danger)
-                        }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(action: store.cycleToast) { ToastButtonLabel(every: session.toast.every) }
-                                .foregroundStyle(session.toast.every == nil ? .white : BrandColor.amber)
-                        }
-                    }
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
