@@ -26,7 +26,7 @@ struct SessionRing: View {
                     Text(SojuFormat.string(equivalent)).font(.system(size: countSize, weight: .bold))
                     Text("/ \(SojuFormat.string(session.limit))잔").font(.system(size: limitSize)).foregroundStyle(.secondary)
                 }
-                .lineLimit(1).minimumScaleFactor(0.5)
+                .lineLimit(1).minimumScaleFactor(0.35)
                 .padding(.horizontal, 18)
             }.frame(width: diameter, height: diameter)
             VStack(spacing: noticeSpacing) {
