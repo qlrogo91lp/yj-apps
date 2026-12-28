@@ -26,7 +26,7 @@ enum CalendarMarks {
             guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
             day = next
         }
-        for session in sessions where interval.contains(session.startedAt) && session.totalGrams > 0 {
+        for session in sessions where interval.contains(session.startedAt) && session.sojuEquivalent > 0 {
             let key = calendar.startOfDay(for: session.startedAt)
             if session.limitLevel == .exceeded {
                 marks[key] = .exceeded

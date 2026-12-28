@@ -51,20 +51,22 @@ import SwiftData
                                  longitude: session.longitude, ledger: session.ledger,
                                  mergedSessionIds: record.mergedSessionIds.union(session.mergedSessionIds))
         }
-        // iCloud 로 합계만 먼저 받은 기록은, 아직 못 받은 잔의 몫을 합계에 남긴다.
-        let missingGrams = matches.reduce(0) { $0 + Self.unsyncedGrams(of: $1) }
+        // 이미 끝난 기록에 있던 잔은 그 종료 시각에 반영돼 있다. 그 뒤에 처음 들어온 잔만 종료 시각을 늦출 수 있다.
+        let settledEnd = matches.compactMap(\.endedAt).max()
+        let settledIds = Set(matches.filter { $0.endedAt != nil }.flatMap { ($0.entries ?? []).map(\.id) })
         var ledger = record.ledger
         ledger.merge(session.ledger)
         for old in matches {
             if old !== record { ledger.merge(old.ledger) }
             merged.mergedSessionIds.formUnion(old.mergedSessionIds)
             if old.id != merged.id { merged.mergedSessionIds.insert(old.id) }
-            merged.endedAt = old.endedAt ?? merged.endedAt
             merged.latitude = merged.latitude ?? old.latitude
             merged.longitude = merged.longitude ?? old.longitude
         }
         merged.ledger = ledger
-        merged.endedAt = Self.endedAt(merged.endedAt, coveringLastOf: ledger)
+        merged.endedAt = Self.endedAt(settledEnd ?? merged.endedAt, covering: ledger.activeEntries.filter { !settledIds.contains($0.id) })
+        // iCloud 로 합계만 먼저 받은 기록은, 아직 못 받은 잔의 몫을 합계에 남긴다. 겹친 기록은 같은 잔을 가질 수 있어 더하지 않는다.
+        let missingGrams = matches.map { $0.unsyncedGrams(afterMerging: ledger) }.max() ?? 0
         for duplicate in matches where duplicate !== record {
             context.delete(duplicate)
         }
@@ -85,15 +87,9 @@ import SwiftData
         try context.save()
     }
 
-    /// 저장된 합계가 가진 잔보다 큰 만큼. 반올림 오차는 0 으로 본다.
-    private static func unsyncedGrams(of record: SessionRecord) -> Double {
-        let grams = record.totalGrams - record.ledger.totalGrams
-        return grams < 0.01 ? 0 : grams
-    }
-
     /// 끝난 뒤에 늦게 온 잔이 있으면 종료 시각을 마지막 잔에 맞춘다.
-    private static func endedAt(_ ended: Date?, coveringLastOf ledger: DrinkLedger) -> Date? {
-        ended.map { max($0, ledger.last?.loggedAt ?? $0) }
+    private static func endedAt(_ ended: Date?, covering arrivals: [DrinkEntry]) -> Date? {
+        ended.map { max($0, arrivals.last?.loggedAt ?? $0) }
     }
 
     func seedPresetsIfNeeded() throws {
