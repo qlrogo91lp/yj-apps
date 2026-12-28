@@ -12,7 +12,7 @@ struct LiveSummary: View {
         let timeGap, ringGap, slotGap, countsGap: CGFloat
 
         static let large = Metrics(ring: 250, ringCount: 72, ringLimit: 26, start: 24, notice: 24, counts: 24,
-                                   timeGap: 32, ringGap: 22, slotGap: 10, countsGap: 16)
+                                   timeGap: 24, ringGap: 18, slotGap: 8, countsGap: 12)
         static let largeTight = Metrics(ring: 220, ringCount: 72, ringLimit: 26, start: 24, notice: 24, counts: 24,
                                         timeGap: 22, ringGap: 18, slotGap: 8, countsGap: 10)
         static let small = Metrics(ring: 180, ringCount: 64, ringLimit: 22, start: 20, notice: 20, counts: 18,
