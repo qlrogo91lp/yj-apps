@@ -51,6 +51,8 @@ import SwiftData
                                  longitude: session.longitude, ledger: session.ledger,
                                  mergedSessionIds: record.mergedSessionIds.union(session.mergedSessionIds))
         }
+        // iCloud 로 합계만 먼저 받은 기록은, 아직 못 받은 잔의 몫을 합계에 남긴다.
+        let missingGrams = matches.reduce(0) { $0 + max(0, $1.totalGrams - $1.ledger.totalGrams) }
         var ledger = record.ledger
         ledger.merge(session.ledger)
         for old in matches {
@@ -62,10 +64,13 @@ import SwiftData
             merged.longitude = merged.longitude ?? old.longitude
         }
         merged.ledger = ledger
+        // 끝난 뒤에 늦게 온 잔이 있으면 종료 시각을 마지막 잔에 맞춘다.
+        if let ended = merged.endedAt { merged.endedAt = max(ended, ledger.last?.loggedAt ?? ended) }
         for duplicate in matches where duplicate !== record {
             context.delete(duplicate)
         }
         record.apply(merged)
+        if missingGrams >= 0.01 { record.totalGrams += missingGrams }
         let existing = record.entries ?? []
         let active = Set(ledger.activeEntries.map(\.id))
         for item in existing where !active.contains(item.id) {

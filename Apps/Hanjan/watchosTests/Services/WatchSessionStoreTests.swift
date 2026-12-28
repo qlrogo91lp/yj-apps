@@ -140,4 +140,35 @@ import Testing
         #expect(!saved.contains(ids[0].uuidString))
         #expect(saved.contains(ids[20].uuidString))
     }
+
+    /// 워치 앱을 다시 켜면 남아 있던 "진행 중 없음" 값을 다시 읽는다. 그 뒤에 시작한 술자리는 지우면 안 된다.
+    @Test func noSessionStateForAnOldSession_keepsTheNewOne() {
+        let storage = defaults()
+        let store = WatchSessionStore(defaults: storage)
+        store.start(); store.tapMain()
+        let current = store.session
+        store.receive(SessionStateMessage(session: nil, endedSessionIds: [UUID()]))
+        #expect(store.session == current)
+        #expect(WatchSessionStore(defaults: storage).session == current)
+    }
+
+    @Test func noSessionStateWithoutIds_keepsTheSession() {
+        let store = WatchSessionStore(defaults: defaults())
+        store.start()
+        let current = store.session
+        store.receive(SessionStateMessage(session: nil))
+        #expect(store.session == current)
+    }
+
+    @Test func noSessionStateForTheCurrentSession_clearsIt() throws {
+        let storage = defaults()
+        let store = WatchSessionStore(defaults: storage)
+        store.start()
+        let current = try #require(store.session)
+        store.receive(SessionStateMessage(session: nil, endedSessionIds: [current.id, UUID()]))
+        #expect(store.session == nil)
+        #expect(WatchSessionStore(defaults: storage).session == nil)
+        store.receive(SessionStateMessage(session: current))
+        #expect(store.session == nil)
+    }
 }

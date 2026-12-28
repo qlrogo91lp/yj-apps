@@ -11,6 +11,10 @@ import Testing
         func schedule(sessionId: UUID, endedAt _: Date) {
             scheduled.append(sessionId)
         }
+
+        func cancel(sessionId: UUID) {
+            scheduled.removeAll { $0 == sessionId }
+        }
     }
 
     private final class Clock {
@@ -107,7 +111,7 @@ import Testing
         relaunched.receiveEntry(drink(for: id))
         let record = try #require(try records().first)
         #expect(record.id == id)
-        #expect(record.endedAt == Date(timeIntervalSince1970: 100))
+        #expect(record.endedAt == Date(timeIntervalSince1970: 101))
         #expect(record.entries?.count == 1)
         #expect(reminders.scheduled == [id])
         #expect(relaunched.session == nil)
@@ -167,5 +171,129 @@ import Testing
         store.receiveEntry(drink(for: onWatch.id))
         #expect(try records().map(\.id) == [onWatch.id])
         #expect(reminders.scheduled == [onWatch.id])
+    }
+
+    // MARK: - 늦은 취소
+
+    @Test func lateDrinkThenItsUndoAfterEmptyEnd_leavesNothing() throws {
+        let store = makeStore()
+        store.start()
+        let id = try #require(store.session?.id)
+        store.end()
+        let late = drink(for: id)
+        store.receiveEntry(late)
+        store.receiveRemoval(sessionId: id, entryId: late.id)
+        #expect(try records().isEmpty)
+        #expect(reminders.scheduled.isEmpty)
+        store.receiveEntry(drink(for: id, at: 102))
+        #expect(try records().map(\.id) == [id])
+        #expect(reminders.scheduled == [id])
+    }
+
+    private func endedWithOneDrink(_ store: PhoneSessionStore) throws -> (UUID, DrinkEntry) {
+        store.start(); store.tapMain()
+        let value = try #require(store.session)
+        store.end()
+        return try (value.id, #require(value.ledger.last))
+    }
+
+    @Test func lateUndoOfTheOnlyDrink_removesTheRecordAndReminder() throws {
+        let store = makeStore()
+        let (id, only) = try endedWithOneDrink(store)
+        store.receiveRemoval(sessionId: id, entryId: only.id)
+        #expect(try records().isEmpty)
+        #expect(reminders.scheduled.isEmpty)
+    }
+
+    @Test func lateSnapshotWithTheUndo_removesTheRecord() throws {
+        let store = makeStore()
+        store.start(); store.tapMain()
+        var onWatch = try #require(store.session)
+        store.end()
+        onWatch.ledger.remove(id: try #require(onWatch.ledger.last).id)
+        store.receive(onWatch)
+        #expect(try records().isEmpty)
+        #expect(reminders.scheduled.isEmpty)
+    }
+
+    @Test(arguments: ["condition", "companion", "place", "memo"])
+    func lateUndo_keepsAReviewedRecord(field: String) throws {
+        let store = makeStore()
+        let (id, only) = try endedWithOneDrink(store)
+        let record = try #require(try records().first)
+        try RecordStore(context: container.mainContext).saveReview(
+            record, condition: field == "condition" ? 3 : nil, companions: field == "companion" ? ["지수"] : [],
+            placeName: field == "place" ? "단골집" : "", memo: field == "memo" ? "메모" : ""
+        )
+        store.receiveRemoval(sessionId: id, entryId: only.id)
+        #expect(try records().map(\.id) == [id])
+    }
+
+    /// 앱이 좌표로 찾아 채운 장소 이름은 사용자가 적은 회고가 아니다.
+    @Test func lateUndo_removesARecordWhosePlaceWasFilledByTheApp() async throws {
+        let store = makeStore()
+        let (id, only) = try endedWithOneDrink(store)
+        let record = try #require(try records().first)
+        record.latitude = 37.5; record.longitude = 127
+        let filler = PlaceNameFiller(lookup: { _, _ in "성수동" }, defaults: defaults)
+        await filler.fill(sessionId: id, in: container.mainContext)
+        #expect(record.placeName == "성수동")
+        store.receiveRemoval(sessionId: id, entryId: only.id)
+        #expect(try records().isEmpty)
+    }
+
+    /// iCloud 로 합계만 먼저 받고 잔은 아직 못 받은 기록.
+    @Test func partlySyncedRecord_isNotRemoved() throws {
+        let record = SessionRecord(startedAt: Date(timeIntervalSince1970: 1))
+        record.totalGrams = 16
+        container.mainContext.insert(record)
+        try container.mainContext.save()
+        let store = makeStore()
+        store.receiveEnd(SessionEndMessage(sessionId: record.id, endedAt: Date(timeIntervalSince1970: 50)))
+        #expect(try records().map(\.totalGrams) == [16])
+        store.receiveRemoval(sessionId: record.id, entryId: UUID())
+        #expect(try records().map(\.totalGrams) == [16])
+    }
+
+    @Test func deletedRecord_getsNoReminder() throws {
+        let store = makeStore()
+        var ended = session(0)
+        ended.ledger.add(entry(1, sessionId: ended.id))
+        ended.endedAt = Date(timeIntervalSince1970: 100)
+        SessionArchive(context: container.mainContext, defaults: defaults).markDeleted(sessionId: ended.id)
+        store.receive(ended)
+        #expect(try records().isEmpty)
+        #expect(reminders.scheduled.isEmpty)
+    }
+
+    @Test func failedSave_keepsTheEmptySessionForNextTime() throws {
+        let store = makeStore()
+        store.start()
+        let id = try #require(store.session?.id)
+        store.end()
+        // 저장이 실패하는 저장소: 빈 파일 저장소를 만든 뒤 읽기 전용으로 다시 연다.
+        let url = URL.temporaryDirectory.appending(path: "\(UUID()).store")
+        _ = try ModelContainer(for: Schema(HanjanSchema.models), configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+        let readOnly = try ModelContainer(for: Schema(HanjanSchema.models),
+                                          configurations: ModelConfiguration(url: url, allowsSave: false, cloudKitDatabase: .none))
+        let failing = PhoneSessionStore(connectivity: ConnectivityService(),
+                                        archive: SessionArchive(context: readOnly.mainContext, defaults: defaults),
+                                        settings: AppSettings(defaults: defaults), now: { [clock] in clock.now },
+                                        defaults: defaults, reminder: reminders)
+        failing.receiveEntry(drink(for: id))
+        #expect(reminders.scheduled.isEmpty)
+        makeStore().receiveEntry(drink(for: id, at: 102, toast: true))
+        #expect(try records().first?.entries?.count == 2)
+    }
+
+    @Test func drinkArrivingAfterAutoEnd_movesTheEndToTheLastDrink() throws {
+        let store = makeStore()
+        store.start(); store.tapMain()
+        let id = try #require(store.session?.id)
+        clock.now += LiveSession.autoEndInterval
+        store.tick()
+        #expect(try records().first?.endedAt == Date(timeIntervalSince1970: 100))
+        store.receiveEntry(drink(for: id, at: 500))
+        #expect(try records().first?.endedAt == Date(timeIntervalSince1970: 500))
     }
 }

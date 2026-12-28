@@ -108,26 +108,30 @@ import Foundation
         }
         connectivity.send(SessionEndMessage(sessionId: current.id, endedAt: date), via: .reliable)
         close(current)
-        session = nil; connectivity.send(SessionStateMessage(session: nil), via: .context); onChange?(nil)
+        session = nil; connectivity.send(SessionStateMessage.ended(current), via: .context); onChange?(nil)
     }
 
     private func level(_ session: LiveSession) -> LimitLevel {
         .of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit)
     }
 
-    private func save(_ value: LiveSession) {
-        do { try archive.save(value) } catch { NSLog("한잔 저장 실패: %@", String(describing: error)) }
+    private enum Outcome { case kept, empty, deleted, failed }
+
+    @discardableResult private func save(_ value: LiveSession) -> Bool {
+        do { try archive.save(value); return true } catch { NSLog("한잔 저장 실패: %@", String(describing: error)); return false }
     }
 
-    /// 끝난 술자리를 저장한다. 마신 잔이 0잔이면 그 술자리의 기록만 지우고 남기지 않는다. 기록이 남으면 true.
-    @discardableResult private func store(ended value: LiveSession) -> Bool {
-        save(value)
-        guard let record = try? archive.record(owning: value.id) else { return true }
-        guard record.ledger.drinkEntries.isEmpty else {
+    /// 끝난 술자리를 저장한다. 마신 잔이 0잔이면 그 술자리의 기록과 회고 알림을 지운다.
+    /// 합계만 먼저 동기화된 기록과 사용자가 회고를 적은 기록은 0잔이어도 남긴다.
+    @discardableResult private func store(ended value: LiveSession) -> Outcome {
+        guard save(value) else { return .failed }
+        guard let record = try? archive.record(owning: value.id) else { return .deleted }
+        guard record.ledger.drinkEntries.isEmpty, record.totalGrams < 0.01, !AutoPlaceNames(defaults: defaults).isReviewed(record) else {
             if record.endedAt != nil { onRecordEnded?(record.id) }
-            return true
+            return .kept
         }
         var empty = value
+        empty.endedAt = record.endedAt ?? value.endedAt
         empty.ledger.merge(record.ledger)
         empty.mergedSessionIds.formUnion(record.mergedSessionIds.union([record.id]).subtracting([value.id]))
         do {
@@ -136,25 +140,30 @@ import Foundation
             NSLog("한잔 빈 기록 삭제 실패: %@", String(describing: error))
         }
         empties.keep(empty)
-        return false
+        for id in empty.mergedSessionIds.union([empty.id]) {
+            reminder.cancel(sessionId: id)
+        }
+        return .empty
     }
 
     /// 저장하고, 기록이 남았으면 다음 날 회고 알림을 예약한다.
-    private func close(_ value: LiveSession) {
-        guard store(ended: value), settings.alertsEnabled, let endedAt = value.endedAt else { return }
-        reminder.schedule(sessionId: value.id, endedAt: endedAt)
+    @discardableResult private func close(_ value: LiveSession) -> Outcome {
+        let outcome = store(ended: value)
+        if outcome == .kept, settings.alertsEnabled, let endedAt = value.endedAt {
+            reminder.schedule(sessionId: value.id, endedAt: endedAt)
+        }
+        return outcome
     }
 
     /// 0잔으로 끝낸 술자리에 늦게 온 변경을 반영한다. 마신 잔이 생기면 그때 기록을 만든다.
     private func updateEmpty(id: UUID, mutate: (inout LiveSession) -> Void) -> Bool {
         guard var value = empties.session(owning: id) else { return false }
         mutate(&value)
-        if value.ledger.drinkEntries.isEmpty {
-            empties.keep(value)
-        } else {
-            empties.remove(value.id)
-            close(value)
-        }
+        // 저장에 실패해도 잃지 않게 먼저 남겨 두고, 기록으로 옮긴 뒤에 지운다.
+        empties.keep(value)
+        guard !value.ledger.drinkEntries.isEmpty else { return true }
+        let outcome = close(value)
+        if outcome == .kept || outcome == .deleted { empties.remove(value.id) }
         return true
     }
 
@@ -170,8 +179,10 @@ import Foundation
         var incoming = incoming
         pending.merge(into: &incoming)
         if updateEmpty(id: incoming.id, mutate: { $0.ledger.merge(incoming.ledger) }) { return }
-        if let record = try? archive.record(owning: incoming.id), record.endedAt != nil {
-            save(incoming); return
+        if let record = try? archive.record(owning: incoming.id), let endedAt = record.endedAt {
+            incoming.endedAt = endedAt
+            store(ended: incoming)
+            return
         }
         if incoming.endedAt != nil {
             rememberEnded(incoming.id)
@@ -214,7 +225,7 @@ import Foundation
         let value = LiveSession(id: record.id, startedAt: record.startedAt, endedAt: record.endedAt, limit: record.limit,
                                 currentKindId: DrinkPresets.soju.id, latitude: record.latitude, longitude: record.longitude,
                                 ledger: ledger, mergedSessionIds: record.mergedSessionIds)
-        save(value)
+        if value.endedAt == nil { save(value) } else { store(ended: value) }
         return true
     }
 

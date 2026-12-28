@@ -8,7 +8,7 @@ struct ToastButtonTests {
     }
 
     @Test func spokenValue_saysOnOrOff() {
-        #expect(ToastButton.spokenValue(every: nil) == "꺼짐")
-        #expect(ToastButton.spokenValue(every: 2) == "켜짐, 2번 중 1번")
+        #expect(ToastButtonTitle.spokenValue(every: nil) == "꺼짐")
+        #expect(ToastButtonTitle.spokenValue(every: 2) == "켜짐, 2번 중 1번")
     }
 }

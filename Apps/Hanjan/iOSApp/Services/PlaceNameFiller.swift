@@ -8,10 +8,12 @@ import SwiftData
     static let shared = PlaceNameFiller()
 
     private let lookup: Lookup
+    private let autoNames: AutoPlaceNames
     private var inFlight: [UUID: Task<String?, Never>] = [:]
 
-    init(lookup: @escaping Lookup = PlaceNameLookup.name) {
+    init(lookup: @escaping Lookup = PlaceNameLookup.name, defaults: UserDefaults = .standard) {
         self.lookup = lookup
+        autoNames = AutoPlaceNames(defaults: defaults)
     }
 
     func name(for sessionId: UUID, latitude: Double, longitude: Double) async -> String? {
@@ -25,12 +27,14 @@ import SwiftData
     /// 실패하면 그대로 둔다 — 다음에 앱을 열 때나 상세를 열 때 다시 시도한다.
     func fill(sessionId: UUID, in context: ModelContext) async {
         let store = RecordStore(context: context)
-        guard let record = store.session(id: sessionId), record.endedAt != nil, record.placeName?.isEmpty ?? true,
+        guard let record = store.session(id: sessionId), record.endedAt != nil, record.placeName == nil,
               let latitude = record.latitude, let longitude = record.longitude else { return }
         let name = await name(for: sessionId, latitude: latitude, longitude: longitude)
         // 조회하는 사이 기록이 지워졌을 수 있다. 지워진 기록에 쓰면 앱이 죽으므로 다시 찾아서 있을 때만 남긴다.
         guard let current = store.session(id: sessionId) else { return }
-        do { try store.fillPlaceName(current, name: name) } catch { NSLog("한잔 장소 저장 실패: %@", String(describing: error)) }
+        do {
+            if try store.fillPlaceName(current, name: name), let filled = current.placeName { autoNames.remember(filled, for: current.id) }
+        } catch { NSLog("한잔 장소 저장 실패: %@", String(describing: error)) }
     }
 
     /// 홈에 보이는 최근 기록만 다시 시도한다. 지도 서비스는 요청이 잦으면 거절하므로 하나씩 조회한다.

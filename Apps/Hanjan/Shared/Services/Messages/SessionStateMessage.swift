@@ -4,8 +4,14 @@ import Foundation
 nonisolated struct SessionStateMessage: ConnectivityMessage, Codable, Equatable, Sendable {
     static let messageType = "hanjan.SessionStateMessage"
     let session: LiveSession?
-    init(session: LiveSession?) {
-        self.session = session
+    /// `session` 이 없을 때 어느 술자리가 끝났는지(합쳐진 id 포함). 예전 빌드가 보낸 값에는 없다.
+    let endedSessionIds: Set<UUID>?
+    init(session: LiveSession?, endedSessionIds: Set<UUID>? = nil) {
+        self.session = session; self.endedSessionIds = endedSessionIds
+    }
+
+    static func ended(_ value: LiveSession) -> Self {
+        Self(session: nil, endedSessionIds: value.mergedSessionIds.union([value.id]))
     }
 
     init?(from dictionary: [String: Any]) {

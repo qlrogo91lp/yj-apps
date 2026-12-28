@@ -90,7 +90,10 @@ struct RecordStore {
     }
 
     /// 다음 날 회고. 전부 선택 입력이라 빈 값은 nil 로 남긴다. 함께한 사람은 같은 이름이면 기존 기록을 다시 쓴다.
-    func saveReview(_ record: SessionRecord, condition: Int?, companions: [String], placeName: String, memo: String) throws {
+    /// 장소 이름을 사용자가 비운 것은 빈 문자열로, 한 번도 없던 것은 nil 로 남긴다. `placeWasShown` 은 화면이 이름을 보여 준 적이 있는지다.
+    func saveReview(_ record: SessionRecord, condition: Int?, companions: [String], placeName: String, memo: String,
+                    placeWasShown: Bool = false) throws
+    {
         record.condition = condition.flatMap { (1 ... 5).contains($0) ? $0 : nil }
 
         var seen = Set<String>()
@@ -106,17 +109,18 @@ struct RecordStore {
         }
 
         let place = placeName.trimmingCharacters(in: .whitespacesAndNewlines)
-        record.placeName = place.isEmpty ? nil : place
+        record.placeName = !place.isEmpty ? place : (placeWasShown || record.placeName != nil ? "" : nil)
         record.memo = memo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : memo
         try context.save()
     }
 
     /// 술자리 좌표로 찾은 장소 이름을 비어 있는 기록에 채운다. 사용자가 직접 입력한 이름은 덮어쓰지 않는다.
-    func fillPlaceName(_ record: SessionRecord, name: String?) throws {
-        guard record.placeName?.isEmpty ?? true,
-              let place = name?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return }
+    @discardableResult func fillPlaceName(_ record: SessionRecord, name: String?) throws -> Bool {
+        guard record.placeName == nil,
+              let place = name?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return false }
         record.placeName = place
         try context.save()
+        return true
     }
 
     /// CloudKit 으로 다른 기기에도 전파되고 되돌릴 수 없다. 호출부가 확인을 받는다.

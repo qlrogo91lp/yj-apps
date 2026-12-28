@@ -32,7 +32,7 @@ import Testing
     init() throws {
         container = try ModelContainer(for: Schema(HanjanSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         defaults = try #require(UserDefaults(suiteName: "PlaceNameFillerTests.\(UUID())"))
-        filler = PlaceNameFiller(lookup: geocoder.name)
+        filler = PlaceNameFiller(lookup: geocoder.name, defaults: defaults)
     }
 
     @discardableResult
@@ -131,6 +131,8 @@ import Testing
     }
 
     private struct NoReminder: ReviewScheduling {
+        func cancel(sessionId _: UUID) {}
+
         func schedule(sessionId _: UUID, endedAt _: Date) {}
     }
 
@@ -161,5 +163,30 @@ import Testing
         let (store, _) = try startedStore(Clock(), drinks: false) { reported.append($0) }
         store.end()
         #expect(reported.isEmpty)
+    }
+
+    /// 사용자가 일부러 비운 이름(빈 문자열)은 다시 채우지 않는다.
+    @Test func fill_leavesANameTheUserCleared() async throws {
+        let value = try record(placeName: "성수동")
+        try RecordStore(context: context).saveReview(value, condition: nil, companions: [], placeName: " ", memo: "")
+        #expect(value.placeName == "")
+        await filler.fill(sessionId: value.id, in: context)
+        await filler.fillRecent(in: context)
+        #expect(value.placeName == "")
+        #expect(geocoder.calls.isEmpty)
+    }
+
+    /// 회고 화면이 찾아서 보여 준 이름을 지우고 저장해도 비운 것이다.
+    @Test func review_clearingAnOfferedName_staysEmpty() throws {
+        let value = try record()
+        let store = RecordStore(context: context)
+        try store.saveReview(value, condition: nil, companions: [], placeName: "", memo: "", placeWasShown: true)
+        #expect(value.placeName == "")
+    }
+
+    @Test func review_withNoPlaceEverShown_staysUnset() throws {
+        let value = try record()
+        try RecordStore(context: context).saveReview(value, condition: 3, companions: [], placeName: "", memo: "")
+        #expect(value.placeName == nil)
     }
 }

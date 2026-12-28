@@ -3,6 +3,7 @@ import UserNotifications
 
 protocol ReviewScheduling {
     func schedule(sessionId: UUID, endedAt: Date)
+    func cancel(sessionId: UUID)
 }
 
 struct ReviewReminder: ReviewScheduling {
@@ -22,5 +23,11 @@ struct ReviewReminder: ReviewScheduling {
         let request = UNNotificationRequest(identifier: "review.\(sessionId)", content: content,
                                             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
         UNUserNotificationCenter.current().add(request)
+    }
+
+    func cancel(sessionId: UUID) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["review.\(sessionId)"])
+        center.removeDeliveredNotifications(withIdentifiers: ["review.\(sessionId)"])
     }
 }

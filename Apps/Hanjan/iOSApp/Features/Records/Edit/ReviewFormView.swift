@@ -13,6 +13,7 @@ struct ReviewFormView: View {
     @State private var companions: [String] = []
     @State private var knownCompanions: [String] = []
     @State private var placeName = ""
+    @State private var placeWasShown = false
     @State private var memo = ""
     @State private var didLoad = false
     @State private var saveFailed = false
@@ -136,16 +137,19 @@ struct ReviewFormView: View {
         placeName = session.placeName ?? ""
         memo = session.memo ?? ""
         // 장소가 비어 있고 좌표가 있으면 역지오코딩으로 채운다. 그사이 사용자가 적었으면 덮지 않는다.
-        if placeName.isEmpty, let latitude = session.latitude, let longitude = session.longitude,
+        placeWasShown = !placeName.isEmpty
+        if session.placeName == nil, let latitude = session.latitude, let longitude = session.longitude,
            let name = await PlaceNameFiller.shared.name(for: sessionId, latitude: latitude, longitude: longitude), placeName.isEmpty
         {
             placeName = name
+            placeWasShown = true
         }
     }
 
     private func save(_ session: SessionRecord) {
         do {
-            try store.saveReview(session, condition: condition, companions: companions, placeName: placeName, memo: memo)
+            try store.saveReview(session, condition: condition, companions: companions, placeName: placeName, memo: memo,
+                                 placeWasShown: placeWasShown)
             onDone()
         } catch {
             saveFailed = true

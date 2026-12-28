@@ -33,6 +33,8 @@ struct HomeView: View {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button(action: store.cycleToast) { ToastButtonLabel(every: session.toast.every) }
                                     .foregroundStyle(session.toast.every == nil ? .white : BrandColor.amber)
+                                    .accessibilityLabel("짠 모드")
+                                    .accessibilityValue(ToastButtonTitle.spokenValue(every: session.toast.every))
                             }
                         }
                 } else {

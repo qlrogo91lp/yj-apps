@@ -102,13 +102,20 @@ import WidgetKit
     }
 
     func receive(_ message: SessionStateMessage) {
-        guard let incoming = message.session else { session = nil; persist(); return }
+        guard let incoming = message.session else { endFinished(message.endedSessionIds ?? []); return }
         merge(incoming)
     }
 
     func receive(_ message: SessionEndMessage) {
-        rememberEnded(message.sessionId)
-        guard let current = session, current.owns(sessionId: message.sessionId) else { return }
+        endFinished([message.sessionId])
+    }
+
+    /// 끝났다고 알려 온 술자리일 때만 지운다. 워치가 켜질 때마다 예전 값을 다시 읽으므로, id 가 없거나 다른 술자리면 그대로 둔다.
+    private func endFinished(_ ids: Set<UUID>) {
+        for id in ids {
+            rememberEnded(id)
+        }
+        guard let current = session, ids.contains(where: current.owns) else { return }
         for id in current.mergedSessionIds.union([current.id]) {
             rememberEnded(id)
         }
