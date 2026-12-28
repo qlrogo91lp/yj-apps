@@ -55,8 +55,11 @@ struct LiveSummary: View {
             .frame(maxWidth: .infinity)
             .hidden()
             .overlay(alignment: .top) {
-                KindCounts(counts: session.ledger.countsByKind(), fontSize: size, spacing: size * 0.75)
-                    .accessibilityElement(children: .combine)
+                let counts = session.ledger.countsByKind()
+                KindCounts(counts: counts, fontSize: size, spacing: size * 0.75)
+                    // "외 2종"으로 줄여도 VoiceOver 는 전부 읽는다.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(counts.map { "\($0.name) \($0.count)" }.joined(separator: ", "))
             }
     }
 }

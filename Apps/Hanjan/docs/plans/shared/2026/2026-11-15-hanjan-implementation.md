@@ -30,7 +30,7 @@
   - `취소`: Ralli `UndoButton` 과 같은 캡슐 — `.buttonStyle(.plain)`, 흰색 10% 채움 + 흰색 20% 테두리. 비활성은 40% 불투명
   - `짠만`: 같은 캡슐 모양, 테두리 없이 앰버 20% 채움 + 앰버 글자
   - `종료` · 삭제: 같은 캡슐 모양, 테두리 없이 `BrandColor.danger` 20% 채움 + `BrandColor.danger` 글자
-  - `짠`·`짠 2` 캡슐: 입력 화면 맨 위 줄을 좌우로 벌려 왼쪽에 술 종류 캡슐, 오른쪽 끝에 같은 높이의 `짠` 캡슐(`.plain` 버튼). 끔: 보조색 글자 + 흰색 10% 배경 / 켬: 앰버 글자 + 앰버 20% 배경 (HaruchiFit `SessionView.modeButton` 의 색 규칙). 누를 때마다 끔 ↔ 2번 중 1번. 끔일 때도 워치 캡슐은 `짠 2` 폭을 유지한다. 폰은 술 선택 칩 줄의 오른쪽 끝
+  - `짠`·`짠 2` 버튼: 워치는 입력 페이지 위쪽에서 왼쪽이 술 종류 버튼, 오른쪽이 `짠` 버튼(시스템 toolbar 버튼, 켜면 앰버 글자). 누를 때마다 끔 ↔ 2번 중 1번. 끔일 때도 `짠 2` 폭을 유지한다. iPhone 은 진행 중 화면 오른쪽 위 toolbar 버튼
   - 한도 초과 상태의 주 버튼만 `.tint(BrandColor.danger)`
   - 폰·워치·Live Activity 가 같은 규칙을 쓴다. 버튼은 각 타깃의 `Components/` 에 컴포넌트로 두고 화면마다 다시 꾸미지 않는다
 - 화면에 보이는 잔 수는 **소주 환산, 0.5 단위 반올림**. 정수면 소수점 없이 (`5`, `7.5`)
@@ -285,7 +285,7 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] `tick()`(화면이 켜질 때·1분마다): `shouldAutoEnd` 면 `end()`. 폰에서 온 종료·상태 메시지로 끝난 세션은 로컬을 비운다
 - [ ] 햅틱: `한 잔` 은 `.click`, `LimitLevel.crossed` 가 warning 이면 `.notification`, reached 면 `.failure`
 - [ ] `tapMain()` 은 `session.makeEntry(...)` 로 만든 기록을 넣는다 (짠 모드면 차례에 따라 한 잔 또는 짠만).
-- [ ] 짠 모드 화면: 입력 페이지 맨 위 줄 오른쪽의 `짠` 캡슐로 켠다(`cycleToast()`). 켜져 있는 동안 점 아래에 "2번 중 1번만 마셔요" 를 계속 보이고(`ToastNotice`, 폰도 같다), 끄면 "짠 모드 끔" 2초. 변경은 `SessionStateMessage` 로 전파된다. 켜져 있으면 숫자 옆에 원형 점(`toastProgress.filled` 개 채움 / `total` 개), 주 버튼은 마실 차례 `한 잔`(앰버 채움) · 아니면 `짠만`(앰버 20% 채움). `짠만` 직후 "짠만 했어요" 2초. 햅틱은 `짠만` 도 `.click`. 시작 화면과 2페이지에는 짠 모드 UI 를 두지 않는다
+- [ ] 짠 모드 화면: 입력 페이지 오른쪽 위의 `짠` 버튼으로 켠다(`cycleToast()`). 켜져 있는 동안 점 아래에 "2번 중 1번만 마셔요" 를 계속 보이고(`ToastNotice`, 폰도 같다), 끄면 "짠 모드 끔" 2초. 변경은 `SessionStateMessage` 로 전파된다. 켜져 있으면 막대 아래에 원형 점(폰은 원 아래)(`toastProgress.filled` 개 채움 / `total` 개), 주 버튼은 마실 차례 `한 잔`(앰버 채움) · 아니면 `짠만`(앰버 20% 채움). `짠만` 직후 "짠만 했어요" 2초. 햅틱은 `짠만` 도 `.click`. 시작 화면과 2페이지에는 짠 모드 UI 를 두지 않는다
 - [ ] 화면: 시작(앱 이름 + `시작`) / 진행 중(술 이름, `5 / 8잔`, 막대, `[취소][한 잔]` 폭 1:3) / exceeded 는 숫자·막대·버튼 빨강 / 취소 직후 "소주 1잔 취소됨" 2초. 진행 중은 가로 페이지 2장(아래에 페이지 점): 1페이지 입력, 2페이지 경과 시간(숫자는 크게, `시간`·`분` 은 절반 크기) · 시작 시각("19:30 시작") · 술별 잔 수("소주 4  위스키 1" 을 이어 놓고 넘치면 다음 줄, 잔 수만 굵은 앰버) · 화면 아래 `종료` → 종료 확인. 여섯 종류까지 스크롤 없이 `종료` 가 보인다. 1페이지에는 종료 버튼을 두지 않는다
 - [ ] 테스트 먼저: `watchosTests/Services/WatchSessionStoreTests.swift` (전송은 가짜 `ConnectivityService` 대역 또는 전송 클로저 주입, `now` 주입) — `tapMain` 3번 뒤 `undo` → 잔 2개 / 짠 모드에서 `tapMain` 2번 → 마신 잔 1개 / 3시간 뒤 `tick()` → 세션 종료·로컬 비움 / 폰에서 온 같은 id 상태 메시지는 병합되고 잔이 줄지 않는다 / 재실행 복원(저장 → 새 인스턴스 → 같은 세션)
 - [ ] 검증: `xcodebuild … -scheme HanjanWatchTests -destination "id=$WATCH" test` → `TEST SUCCEEDED`, `… -scheme "Hanjan Watch App" … build`

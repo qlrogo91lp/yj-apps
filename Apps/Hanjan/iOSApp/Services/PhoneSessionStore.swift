@@ -29,9 +29,9 @@ import Foundation
     private var empties: EmptySessions
 
     init(connectivity: ConnectivityService, archive: SessionArchive, settings: AppSettings, now: @escaping () -> Date = Date.init,
-         defaults: UserDefaults = .standard, reminder: any ReviewScheduling = ReviewReminder())
+         defaults: UserDefaults = .standard, reminder: (any ReviewScheduling)? = nil)
     {
-        self.reminder = reminder
+        self.reminder = reminder ?? ReviewReminder()
         self.connectivity = connectivity; self.archive = archive; self.settings = settings; self.now = now; self.defaults = defaults
         pending = PendingEntries(defaults: defaults)
         empties = EmptySessions(defaults: defaults)
