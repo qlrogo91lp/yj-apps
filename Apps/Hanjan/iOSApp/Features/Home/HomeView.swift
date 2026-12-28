@@ -59,6 +59,7 @@ struct HomeView: View {
             }
             .background(BrandColor.background)
             .onReceive(store.$session) { notice.sessionChanged($0) }
+            .onChange(of: isEmptySession) { reopenEndConfirm() }
             // confirmationDialog 는 iOS 26 부터 붙은 뷰를 가리키는 말풍선이 되어 질문과 취소가 숨는다. 가운데 alert 로 둘 다 보인다.
             .alert(EndConfirmCopy.title(isEmpty: isEmptySession), isPresented: $confirmEnd) {
                 Button("취소", role: .cancel) {}
@@ -71,6 +72,16 @@ struct HomeView: View {
 
     private var isEmptySession: Bool {
         store.session?.ledger.drinkEntries.isEmpty ?? false
+    }
+
+    /// 열린 alert 의 문구는 바뀌지 않는다. 그 사이 워치에서 잔이 들어오면 닫았다가 맞는 문구로 다시 띄운다.
+    private func reopenEndConfirm() {
+        guard confirmEnd else { return }
+        confirmEnd = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if store.session != nil { confirmEnd = true }
+        }
     }
 
     private func drink() {
