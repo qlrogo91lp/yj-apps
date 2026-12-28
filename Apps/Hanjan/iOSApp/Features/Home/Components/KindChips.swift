@@ -11,6 +11,7 @@ struct KindChips: View {
                 HStack(spacing: 8) {
                     ForEach(kinds) { kind in
                         Button(kind.name) { onSelect(kind.id) }
+                            .font(.system(size: 20))
                             .buttonStyle(.plain)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)

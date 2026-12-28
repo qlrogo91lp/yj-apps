@@ -1,41 +1,62 @@
 import SwiftUI
 
 /// 진행 중 화면의 가운데: 지난 시간 · 원 · 짠 점과 안내 · 술별 잔 수.
-/// 세로가 모자라면 글자는 두고 원과 간격만 줄인다 (375×667 화면).
+/// 자리가 넉넉하면 큰 글자를 쓰고, 모자라면 작은 글자에 원과 간격을 줄인다 (375×667 화면).
 struct LiveSummary: View {
     let session: LiveSession
     let notice: String?
 
+    private struct Metrics {
+        let ring, ringCount, ringLimit: CGFloat
+        let start, notice, counts: CGFloat
+        let timeGap, ringGap, slotGap, countsGap: CGFloat
+
+        static let large = Metrics(ring: 250, ringCount: 72, ringLimit: 26, start: 24, notice: 24, counts: 24,
+                                   timeGap: 32, ringGap: 22, slotGap: 10, countsGap: 16)
+        static let largeTight = Metrics(ring: 220, ringCount: 72, ringLimit: 26, start: 24, notice: 24, counts: 24,
+                                        timeGap: 22, ringGap: 18, slotGap: 8, countsGap: 10)
+        static let small = Metrics(ring: 180, ringCount: 64, ringLimit: 22, start: 20, notice: 20, counts: 18,
+                                   timeGap: 22, ringGap: 18, slotGap: 8, countsGap: 10)
+        static let smallest = Metrics(ring: 140, ringCount: 64, ringLimit: 22, start: 20, notice: 20, counts: 18,
+                                      timeGap: 16, ringGap: 14, slotGap: 4, countsGap: 4)
+    }
+
     var body: some View {
         ViewThatFits(in: .vertical) {
-            content(ring: 220, timeGap: 32, ringGap: 22, slotGap: 10, countsGap: 16)
-            content(ring: 180, timeGap: 22, ringGap: 18, slotGap: 8, countsGap: 10)
-            content(ring: 140, timeGap: 16, ringGap: 14, slotGap: 4, countsGap: 4)
+            content(.large)
+            content(.largeTight)
+            content(.small)
+            content(.smallest)
         }
     }
 
-    private func content(ring: CGFloat, timeGap: CGFloat, ringGap: CGFloat, slotGap: CGFloat, countsGap: CGFloat) -> some View {
+    private func content(_ metrics: Metrics) -> some View {
         VStack(spacing: 0) {
             TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                ElapsedHeader(startedAt: session.startedAt, now: timeline.date)
+                ElapsedHeader(startedAt: session.startedAt, now: timeline.date, startSize: metrics.start)
             }
-            SessionRing(session: session, notice: notice, diameter: ring, spacing: ringGap, noticeSpacing: slotGap)
-                .padding(.top, timeGap)
-            // 두 줄 자리를 늘 잡아 둬, 술 종류가 늘어도 원이 움직이지 않는다.
-            Text(counts)
-                .font(.system(size: 18)).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2, reservesSpace: true)
-                .minimumScaleFactor(0.8)
+            SessionRing(session: session, notice: notice, diameter: metrics.ring,
+                        countSize: metrics.ringCount, limitSize: metrics.ringLimit, noticeSize: metrics.notice,
+                        spacing: metrics.ringGap, noticeSpacing: metrics.slotGap)
+                .padding(.top, metrics.timeGap)
+            counts(size: metrics.counts)
                 .padding(.horizontal, 24)
-                .padding(.top, countsGap)
+                .padding(.top, metrics.countsGap)
         }
         // 눌린 높이에 맞추려고 글자를 줄이지 않는다. 자리는 위의 `ViewThatFits` 가 고른다.
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 이름과 잔 수, 가운뎃점은 줄이 갈리지 않게 붙여 둔다.
-    private var counts: String {
-        session.ledger.countsByKind().map { "\($0.name)\u{00A0}\($0.count)" }.joined(separator: "\u{00A0}· ")
+    /// 두 줄 자리를 늘 잡아 둬, 술 종류가 늘어도 원이 움직이지 않는다.
+    private func counts(size: CGFloat) -> some View {
+        Text(" ")
+            .font(.system(size: size, weight: .bold))
+            .lineLimit(2, reservesSpace: true)
+            .frame(maxWidth: .infinity)
+            .hidden()
+            .overlay(alignment: .top) {
+                KindCounts(counts: session.ledger.countsByKind(), fontSize: size, spacing: size * 0.75)
+                    .accessibilityElement(children: .combine)
+            }
     }
 }

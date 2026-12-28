@@ -4,6 +4,7 @@ import SwiftUI
 struct ElapsedHeader: View {
     let startedAt: Date
     let now: Date
+    let startSize: CGFloat
 
     var body: some View {
         let elapsed = ElapsedTime(since: startedAt, now: now)
@@ -16,10 +17,10 @@ struct ElapsedHeader: View {
         VStack(spacing: 2) {
             text.lineLimit(1).minimumScaleFactor(0.6)
             Text("\(ClockFormat.string(startedAt)) 시작")
-                .font(.system(size: 20, weight: .medium)).foregroundStyle(.secondary)
+                .font(.system(size: startSize, weight: .medium)).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-#Preview { ElapsedHeader(startedAt: Date().addingTimeInterval(-45240), now: Date()) }
+#Preview { ElapsedHeader(startedAt: Date().addingTimeInterval(-45240), now: Date(), startSize: 24) }

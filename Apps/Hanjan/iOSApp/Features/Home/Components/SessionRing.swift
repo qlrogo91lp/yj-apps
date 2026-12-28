@@ -4,6 +4,9 @@ struct SessionRing: View {
     let session: LiveSession
     let notice: String?
     let diameter: CGFloat
+    let countSize: CGFloat
+    let limitSize: CGFloat
+    let noticeSize: CGFloat
     /// 원과 짠 점 사이.
     let spacing: CGFloat
     /// 짠 점과 안내 문구 사이.
@@ -20,8 +23,8 @@ struct SessionRing: View {
                     .stroke(exceeded ? BrandColor.danger : BrandColor.amber, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(SojuFormat.string(equivalent)).font(.system(size: 64, weight: .bold))
-                    Text("/ \(SojuFormat.string(session.limit))잔").font(.system(size: 22)).foregroundStyle(.secondary)
+                    Text(SojuFormat.string(equivalent)).font(.system(size: countSize, weight: .bold))
+                    Text("/ \(SojuFormat.string(session.limit))잔").font(.system(size: limitSize)).foregroundStyle(.secondary)
                 }
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.horizontal, 18)
@@ -44,7 +47,7 @@ struct SessionRing: View {
                 .accessibilityHidden(session.toastProgress == nil)
                 // 문구가 없어도 자리를 남겨 아래 화면이 움직이지 않게 한다.
                 Text(notice ?? " ")
-                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(BrandColor.amber)
+                    .font(.system(size: noticeSize, weight: .semibold)).foregroundStyle(BrandColor.amber)
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityHidden(notice == nil)
             }

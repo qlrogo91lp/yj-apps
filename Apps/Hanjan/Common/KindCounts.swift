@@ -5,9 +5,10 @@ struct KindCounts: View {
     let counts: [KindCount]
     let fontSize: CGFloat
     let spacing: CGFloat
+    var lineSpacing: CGFloat = 1
 
     var body: some View {
-        CenteredFlowLayout(spacing: spacing, lineSpacing: 1) {
+        CenteredFlowLayout(spacing: spacing, lineSpacing: lineSpacing) {
             ForEach(counts, id: \.kindId) { count in
                 HStack(spacing: fontSize * 0.25) {
                     Text(count.name).foregroundStyle(Color(white: 0.84))

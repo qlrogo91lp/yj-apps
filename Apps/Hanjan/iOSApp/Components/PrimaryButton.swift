@@ -7,6 +7,7 @@ struct PrimaryButton: View {
     var isDanger = false
     var isToast = false
     var height: CGFloat?
+    var fontSize: CGFloat = 17
     let action: () -> Void
 
     var body: some View {
@@ -14,7 +15,7 @@ struct PrimaryButton: View {
             if let height {
                 Button(action: action) {
                     Text(title)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: fontSize, weight: .semibold))
                         .foregroundStyle(isToast ? BrandColor.amber : .black)
                         .frame(maxWidth: .infinity).frame(height: height)
                         .background(isToast ? BrandColor.amber.opacity(0.2) : (isDanger ? BrandColor.danger : BrandColor.amber), in: Capsule())
@@ -22,7 +23,7 @@ struct PrimaryButton: View {
             } else {
                 Button(action: action) {
                     Text(title)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: fontSize, weight: .semibold))
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)

@@ -1,11 +1,5 @@
 import Foundation
 
-nonisolated struct KindCount: Codable, Equatable, Sendable {
-    let kindId: UUID
-    let name: String
-    let count: Int
-}
-
 nonisolated struct DrinkLedger: Codable, Equatable, Sendable {
     private var entries: [UUID: DrinkEntry] = [:]
     private var removed: Set<UUID> = []
