@@ -311,6 +311,7 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] `pushConfig()` 는 술 목록·한도가 바뀔 때와 앱 실행 때 `ConfigMessage` 를 보낸다
 - [ ] 짠 모드: 진행 중 화면의 술 선택 칩 줄 오른쪽 끝에 `짠` 캡슐. 켜면 워치와 같은 원형 점 + `한 잔`/`짠만` 버튼. 홈 대기 화면에는 두지 않는다
 - [ ] 홈: 대기(한도, `시작`, 이번 달 카드, 최근 기록 3개) / 진행 중(경과 시간 · 시작 시각, `5 / 8잔` + 막대, 술별 잔 수, 술 선택 칩 + 더보기 시트, `[취소][한 잔]`, 종료). 최근 기록·이번 달 카드는 `@Query` 로 읽는다
+  - 진행 중 술별 잔 수는 `Common/KindCounts` 를 워치와 같이 쓴다. 크기 단계는 `LiveSummary` 의 `ViewThatFits` 가 고른다
 - [ ] 검증: `… -scheme Hanjan -destination "id=$IOS" test -only-testing:HanjanTests` → `TEST SUCCEEDED`
 
 ### Task 4: 폰 기록
