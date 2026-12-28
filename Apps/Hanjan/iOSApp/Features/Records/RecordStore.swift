@@ -62,9 +62,13 @@ struct RecordStore {
 
     /// 술 하나의 마신 잔 수를 `count` 로 맞추고 합계를 다시 계산한다.
     /// 지운 잔은 삭제 이력(`removedEntryIds`)에 남긴다 — 끊겨 있던 워치가 같은 잔을 늦게 보내도 되살아나지 않는다.
+    /// 더한 잔의 시각은 종료 시각을 넘지 않는다. 다음 날 고친 시각은 마신 시각이 아니라서 종료 시각을 밀면 안 된다.
     func setCount(_ count: Int, kind: DrinkKind, in record: SessionRecord, now: Date) throws {
         let current = Self.entries(of: record)
-        let next = EntryEdit.adjust(current, kind: kind, to: count, sessionId: record.id, now: now)
+        archive.rememberIfUnsynced(record)
+        let missingGrams = record.unsyncedGrams
+        let loggedAt = min(now, record.endedAt ?? now)
+        let next = EntryEdit.adjust(current, kind: kind, to: count, sessionId: record.id, now: loggedAt)
         let nextIds = Set(next.map(\.id))
         let currentIds = Set(current.map(\.id))
         record.removedEntryIds.formUnion(currentIds.subtracting(nextIds))
@@ -84,7 +88,7 @@ struct RecordStore {
             ))
         }
         let ledger = DrinkLedger(entries: next, removedIds: record.removedEntryIds)
-        record.totalGrams = ledger.totalGrams
+        record.totalGrams = ledger.totalGrams + missingGrams
         record.toastOnlyCount = ledger.activeEntries.count(where: \.isToastOnly)
         try context.save()
     }

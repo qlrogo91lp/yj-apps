@@ -94,6 +94,10 @@ import Foundation
 
     func tick() {
         if let current = session, current.shouldAutoEnd(now: now()) { finish(at: current.lastActivityAt) }
+        for var value in pending.takeReadySessions(now: now(), isFree: session == nil) {
+            if value.shouldAutoEnd(now: now()) { value.endedAt = value.lastActivityAt }
+            receive(value)
+        }
     }
 
     func pushConfig() {
@@ -122,11 +126,13 @@ import Foundation
     }
 
     /// 끝난 술자리를 저장한다. 마신 잔이 0잔이면 그 술자리의 기록과 회고 알림을 지운다.
-    /// 합계만 먼저 동기화된 기록과 사용자가 회고를 적은 기록은 0잔이어도 남긴다.
+    /// 아직 안 온 잔이 있을 수 있는 기록과 사용자가 회고를 적은 기록은 0잔이어도 남긴다.
     @discardableResult private func store(ended value: LiveSession) -> Outcome {
         guard save(value) else { return .failed }
         guard let record = try? archive.record(owning: value.id) else { return .deleted }
-        guard record.ledger.drinkEntries.isEmpty, record.totalGrams < 0.01, !AutoPlaceNames(defaults: defaults).isReviewed(record) else {
+        guard record.ledger.drinkEntries.isEmpty, record.totalGrams < 0.01, !archive.wasUnsynced(record),
+              !AutoPlaceNames(defaults: defaults).isReviewed(record)
+        else {
             if record.endedAt != nil { onRecordEnded?(record.id) }
             return .kept
         }
@@ -190,7 +196,11 @@ import Foundation
             return
         }
         guard !(defaults.stringArray(forKey: endedKey) ?? []).contains(incoming.id.uuidString) else { return }
-        if let current = session, !current.owns(sessionId: incoming.id), !incoming.owns(sessionId: current.id), !current.overlaps(incoming) { return }
+        if let current = session, !current.owns(sessionId: incoming.id), !incoming.owns(sessionId: current.id), !current.overlaps(incoming) {
+            // 다른 술자리다. 진행 중인 술자리는 그대로 두고, 종료가 오면 따로 저장한다.
+            pending.hold(incoming, at: now())
+            return
+        }
         let old = session
         let before = old.map(level) ?? .normal
         if let current = session {
@@ -207,7 +217,8 @@ import Foundation
             guard old != current.ledger else { return }; session = current; changed(previous: before); return
         }
         if updateArchived(id: entry.sessionId, mutate: { $0.add(entry) }) { return }
-        if !updateEmpty(id: entry.sessionId, mutate: { $0.ledger.add(entry) }) { pending.add(entry) }
+        if updateEmpty(id: entry.sessionId, mutate: { $0.ledger.add(entry) }) { return }
+        if !updateHeld(id: entry.sessionId, mutate: { $0.ledger.add(entry) }) { pending.add(entry) }
     }
 
     func receiveRemoval(sessionId: UUID, entryId: UUID) {
@@ -216,7 +227,16 @@ import Foundation
             guard old != current.ledger else { return }; session = current; changed(previous: before); return
         }
         if updateArchived(id: sessionId, mutate: { $0.remove(id: entryId) }) { return }
-        if !updateEmpty(id: sessionId, mutate: { $0.ledger.remove(id: entryId) }) { pending.remove(entryId, sessionId: sessionId) }
+        if updateEmpty(id: sessionId, mutate: { $0.ledger.remove(id: entryId) }) { return }
+        if !updateHeld(id: sessionId, mutate: { $0.ledger.remove(id: entryId) }) { pending.remove(entryId, sessionId: sessionId) }
+    }
+
+    /// 기다리던 술자리에 변경을 더하고 다시 판단한다. 늦게 온 잔으로 진행 중인 술자리와 겹치는 것이 드러나면 합쳐진다.
+    private func updateHeld(id: UUID, mutate: (inout LiveSession) -> Void) -> Bool {
+        guard var value = pending.takeSession(owning: id) else { return false }
+        mutate(&value)
+        receive(value)
+        return true
     }
 
     private func updateArchived(id: UUID, mutate: (inout DrinkLedger) -> Void) -> Bool {
@@ -241,6 +261,7 @@ import Foundation
         if let current = session, current.owns(sessionId: message.sessionId) { finish(at: message.endedAt); return }
         if empties.session(owning: message.sessionId) != nil { return }
         guard let record = try? archive.record(owning: message.sessionId) else {
+            if updateHeld(id: message.sessionId, mutate: { $0.endedAt = message.endedAt }) { return }
             pending.end(sessionId: message.sessionId, at: message.endedAt)
             return
         }

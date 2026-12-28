@@ -69,8 +69,33 @@ import SwiftData
         Set(text.split(separator: ",").compactMap { UUID(uuidString: String($0)) })
     }
 
+    /// 이미 받은 마신 잔의 알코올량. 취소가 먼저 도착해 장부에서 빠진 잔도 들어 있다.
+    private var arrivedGrams: [UUID: Double] {
+        Dictionary((entries ?? []).map { ($0.id, $0.isToastOnly ? 0 : $0.alcoholGrams) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// iCloud 로 합계만 먼저 받아, 저장된 합계에는 있지만 아직 잔으로 도착하지 않은 몫. 반올림 오차는 0 으로 본다.
+    var unsyncedGrams: Double {
+        let grams = totalGrams - arrivedGrams.values.reduce(0, +)
+        return grams < 0.01 ? 0 : grams
+    }
+
+    /// 잔 목록에 없는 몫이 합계에 있으면 true. 취소된 잔은 이미 합계에서 빠졌을 수 있어 받은 잔으로 치지 않는다 — 애매하면 안 온 잔이 있다고 본다.
+    var mayHaveUnsyncedDrinks: Bool {
+        totalGrams - ledger.totalGrams >= 0.01
+    }
+
+    /// `ledger` 를 합친 뒤에도 남는 아직 안 온 몫. 처음 보는 잔은 안 온 잔 가운데 하나일 수 있으므로 그만큼 뺀다 — 같은 잔을 두 번 세지 않는다.
+    func unsyncedGrams(afterMerging ledger: DrinkLedger) -> Double {
+        let arrived = arrivedGrams
+        let added = ledger.drinkEntries.filter { arrived[$0.id] == nil }.reduce(0) { $0 + $1.alcoholGrams }
+        let grams = unsyncedGrams - added
+        return grams < 0.01 ? 0 : grams
+    }
+
+    /// 화면의 합계. 잔은 저장 코드를 거치지 않고 iCloud 로 도착하므로, 받은 잔이 있으면 저장된 합계 대신 잔 목록에서 계산한다.
     var sojuEquivalent: Double {
-        totalGrams / DrinkPresets.soju.alcoholGrams
+        (entries ?? []).isEmpty ? totalGrams / DrinkPresets.soju.alcoholGrams : ledger.sojuEquivalent()
     }
 
     var limitLevel: LimitLevel {
