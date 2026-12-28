@@ -18,7 +18,12 @@ import Foundation
     }
 
     func tick() {
-        currentTime = Date(); store.tick()
+        #if DEBUG
+            currentTime = DemoLaunch.now ?? Date()
+        #else
+            currentTime = Date()
+        #endif
+        store.tick()
     }
 
     func tapMain() {

@@ -42,6 +42,9 @@ struct RecordsView: View {
             .navigationDestination(for: UUID.self) { id in
                 RecordDetailView(sessionId: id)
             }
+            #if DEBUG
+            .modifier(DemoRecordsNavigation(viewModel: viewModel))
+            #endif
         }
         .tint(BrandColor.amber)
     }

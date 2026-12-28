@@ -5,23 +5,33 @@ import SwiftUI
     @StateObject private var store: WatchSessionStore
     init() {
         let connectivity = ConnectivityService()
-        let sessionStore = WatchSessionStore(connectivity: connectivity)
         #if DEBUG
-            if let demo = DemoLaunch.state() {
+            let clock = DemoClock()
+            let sessionStore = WatchSessionStore(connectivity: connectivity, now: clock.now)
+        #else
+            let sessionStore = WatchSessionStore(connectivity: connectivity)
+        #endif
+        #if DEBUG
+            if let demo = DemoLaunch.state(), !demo.showsHistory {
                 sessionStore.end()
                 sessionStore.receive(ConfigMessage(kinds: DrinkPresets.all, limit: 8))
                 sessionStore.start()
                 sessionStore.selectKind(DrinkPresets.soju.id)
-                for _ in 0 ..< (demo == .over ? 9 : 2) {
+                let drink = {
+                    clock.advance()
                     sessionStore.tapMain()
+                }
+                for _ in 0 ..< (demo == .over ? 9 : 2) {
+                    drink()
                 }
                 if demo != .over {
                     sessionStore.selectKind(DrinkPresets.beer.id)
-                    sessionStore.tapMain()
+                    drink()
                     sessionStore.selectKind(DrinkPresets.soju.id)
                 }
                 if demo == .toast { sessionStore.cycleToast() }
             }
+            clock.finish()
         #endif
         _store = StateObject(wrappedValue: sessionStore)
     }

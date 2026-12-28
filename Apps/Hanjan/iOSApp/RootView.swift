@@ -7,7 +7,11 @@ struct RootView: View {
     var onActive: () -> Void = {}
     @ObservedObject private var review = ReviewRouter.shared
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selectedTab = 0
+    #if DEBUG
+        @State private var selectedTab = DemoLaunch.state()?.showsHistory == true ? 1 : 0
+    #else
+        @State private var selectedTab = 0
+    #endif
     private let timer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     var body: some View {

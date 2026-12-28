@@ -24,7 +24,12 @@ import UserNotifications
         do { try archive.seedPresetsIfNeeded() } catch { NSLog("프리셋 저장 실패: %@", String(describing: error)) }
         settings = AppSettings()
         connectivity = ConnectivityService()
-        store = PhoneSessionStore(connectivity: connectivity, archive: archive, settings: settings)
+        #if DEBUG
+            let clock = DemoClock()
+            store = PhoneSessionStore(connectivity: connectivity, archive: archive, settings: settings, now: clock.now)
+        #else
+            store = PhoneSessionStore(connectivity: connectivity, archive: archive, settings: settings)
+        #endif
         store.onChange = { [weak self] session in self?.sync(session) }
         store.onRecordEnded = { [container] id in
             Task { await PlaceNameFiller.shared.fill(sessionId: id, in: container.mainContext) }
@@ -34,25 +39,40 @@ import UserNotifications
         sync(store.session)
         fillRecentPlaces()
         #if DEBUG
-            if let demo = DemoLaunch.state() {
-                settings.hasOnboarded = true
-                settings.limit = 8
-                store.end()
-                store.start()
-                store.selectKind(DrinkPresets.soju.id)
-                for _ in 0 ..< (demo == .over ? 9 : 2) {
-                    store.tapMain()
-                }
-                if demo != .over {
-                    store.selectKind(DrinkPresets.beer.id)
-                    store.tapMain()
-                    store.selectKind(DrinkPresets.soju.id)
-                }
-                if demo == .toast { store.cycleToast() }
-                store.pushConfig()
-            }
+            if let demo = DemoLaunch.state() { run(demo, clock: clock) }
+            clock.finish()
         #endif
     }
+
+    #if DEBUG
+        private func run(_ demo: DemoLaunch, clock: DemoClock) {
+            settings.hasOnboarded = true
+            settings.limit = 8
+            if demo.showsHistory {
+                #if targetEnvironment(simulator)
+                    DemoRecords.seed(in: container.mainContext, now: DemoLaunch.now ?? Date())
+                #endif
+                return
+            }
+            store.end()
+            store.start()
+            let drink = {
+                clock.advance()
+                self.store.tapMain()
+            }
+            store.selectKind(DrinkPresets.soju.id)
+            for _ in 0 ..< (demo == .over ? 9 : 2) {
+                drink()
+            }
+            if demo != .over {
+                store.selectKind(DrinkPresets.beer.id)
+                drink()
+                store.selectKind(DrinkPresets.soju.id)
+            }
+            if demo == .toast { store.cycleToast() }
+            store.pushConfig()
+        }
+    #endif
 
     /// 종료 때 장소 이름을 찾지 못한 최근 기록을 다시 시도한다.
     func fillRecentPlaces() {

@@ -33,7 +33,7 @@ struct LiveSummary: View {
     private func content(_ metrics: Metrics) -> some View {
         VStack(spacing: 0) {
             TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                ElapsedHeader(startedAt: session.startedAt, now: timeline.date, startSize: metrics.start)
+                ElapsedHeader(startedAt: session.startedAt, now: shownTime(timeline.date), startSize: metrics.start)
             }
             SessionRing(session: session, notice: notice, diameter: metrics.ring,
                         countSize: metrics.ringCount, limitSize: metrics.ringLimit, noticeSize: metrics.notice,
@@ -45,6 +45,14 @@ struct LiveSummary: View {
         }
         // 눌린 높이에 맞추려고 글자를 줄이지 않는다. 자리는 위의 `ViewThatFits` 가 고른다.
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func shownTime(_ date: Date) -> Date {
+        #if DEBUG
+            DemoLaunch.now ?? date
+        #else
+            date
+        #endif
     }
 
     /// 두 줄 자리를 늘 잡아 둬, 술 종류가 늘어도 원이 움직이지 않는다.
