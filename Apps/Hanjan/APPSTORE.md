@@ -52,13 +52,13 @@ alcohol,tracker,limit,soju,beer,wine,glass,watch,calendar,log,habits,history,mod
 ### ko
 
 ```
-마신 잔과 나의 한도를 폰과 워치에서 확인하세요. 같이 짠은 하되 마시는 건 내 페이스대로, 지난 기록도 차분히 돌아볼 수 있어요.
+내가 정한 한도까지만. 마신 잔과 나의 한도를 폰과 워치에서 확인하고, 짠 모드로 두 번 중 한 번은 쉬어가세요. 다음 날 컨디션과 지난 기록도 차분히 돌아볼 수 있어요.
 ```
 
 ### en-US
 
 ```
-Keep track of your drinks and your limit on iPhone and Apple Watch. Toast together while keeping your own pace, and look back on your history.
+Stay within your own limit. Check your drinks on iPhone and Apple Watch, sit out every other round with Toast Mode, and look back on how you felt the next day.
 ```
 
 ## 설명 (4000자)
@@ -66,13 +66,13 @@ Keep track of your drinks and your limit on iPhone and Apple Watch. Toast togeth
 ### ko
 
 ```
-같이 짠은 하되, 마시는 건 내 페이스대로.
+내가 정한 한도까지만, 천천히.
 
 한잔은 마신 잔을 기록하고 나의 한도를 살펴보는 앱입니다.
 폰이나 워치에서 간단하게 기록하고, 지난 술자리도 돌아볼 수 있어요.
 
 
-■ 나의 한도를 한눈에
+■ 내가 정한 한도까지만
 
 • 평소 주량을 소주 잔 수로 설정하고 한도 대비 진행 상황 확인
 • 한도의 80%와 100%에 도달하면 알림으로 안내
@@ -87,7 +87,7 @@ Keep track of your drinks and your limit on iPhone and Apple Watch. Toast togeth
 • 워치 없이 iPhone만으로도 사용 가능
 
 
-■ 함께하는 순간에도 내 페이스로
+■ 두 번 중 한 번은 쉬어가요
 
 • 짠 모드를 켜면 두 번 중 한 번만 마시는 차례로 설정
 • 함께 짠만 한 횟수와 실제 마신 잔을 구분해 기록
@@ -108,13 +108,13 @@ Keep track of your drinks and your limit on iPhone and Apple Watch. Toast togeth
 ### en-US
 
 ```
-Toast together, while keeping your own pace.
+Stay within your own limit, at your own pace.
 
 Hanjan helps you record your drinks and keep an eye on your own limit.
 Log on iPhone or Apple Watch, then look back on your history.
 
 
-■ Keep your limit in view
+■ Stay within your own limit
 
 • Set your usual limit in soju-equivalent glasses and see your progress
 • Get an alert at 80% and 100% of your limit
@@ -129,7 +129,7 @@ Log on iPhone or Apple Watch, then look back on your history.
 • Use iPhone on its own if you don't have an Apple Watch
 
 
-■ Together, at your own pace
+■ Sit out every other round
 
 • Turn on Toast Mode to drink only on every other toast
 • Toast without drinking and keep those moments separate from drinks logged
@@ -191,16 +191,17 @@ The app's interface is in Korean.
 이미지에 박히는 글자라 App Store Connect 에 붙여 넣는 값이 아니다. 원본 이미지는 피그마에 두고 저장소에는 넣지 않는다.
 **화면** 열은 어느 장면을 찍었는지다 — 앱 화면이 바뀌면 이 열로 다시 찍을 장을 찾는다.
 메시지 순서: 한도 → 폰과 워치 → 짠 모드 → 기록 → 다음 날 회고.
+사진과 영상은 한도 안의 화면만 쓰고, 많이 마시는 것처럼 보이는 숫자나 문구는 쓰지 않는다(심사 지침 1.4.3, 2.3.8).
 
 ### iPhone
 
 | # | 화면 | ko | en-US |
 |---|---|---|---|
-| 1 | 홈 — 진행 중 세션과 한도 | 나의 한도를 한눈에 | Your limit at a glance |
+| 1 | 홈 — 진행 중 세션과 한도 | 내가 정한 한도까지만 | Stay within your own limit |
 | 2 | 홈 — iPhone과 Apple Watch | 폰에서도, 워치에서도 | On your phone or wrist |
-| 3 | 홈 — 짠 모드 | 같이 짠, 마시는 건 내 페이스대로 | Toast together, at your own pace |
+| 3 | 홈 — 짠 모드 | 두 번 중 한 번은 쉬어가요 | Sit out every other round |
 | 4 | 기록 — 캘린더와 이번 달 요약 | 지난 기록을 차분히 돌아봐요 | Look back on your history |
-| 5 | 기록 상세 — 다음 날 회고 | 그날의 기억을 나답게 | Remember it your way |
+| 5 | 기록 상세 — 다음 날 회고 | 다음 날 컨디션까지 돌아봐요 | See how you felt the next day |
 
 ### Apple Watch
 
