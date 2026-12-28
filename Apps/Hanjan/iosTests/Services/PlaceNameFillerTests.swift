@@ -96,9 +96,10 @@ import Testing
 
     @Test func sameRecordAtTheSameTime_isLookedUpOnce() async throws {
         let value = try record()
-        async let first: Void = filler.fill(sessionId: value.id, in: context)
-        async let second = filler.name(for: value.id, latitude: 37.5, longitude: 127)
-        let (_, name) = await (first, second)
+        let first = Task { await filler.fill(sessionId: value.id, in: context) }
+        let second = Task { await filler.name(for: value.id, latitude: 37.5, longitude: 127) }
+        await first.value
+        let name = await second.value
         #expect(name == "성수동")
         #expect(geocoder.calls.count == 1)
     }

@@ -24,7 +24,7 @@ struct MessageRoundTripTests {
             remove); #expect(SessionStateMessage(from: state.toDictionary()) == state); #expect(ConfigMessage(from: config.toDictionary()) == config)
     }
 
-    @Test func endedState_carriesTheMergedIds() throws {
+    @Test func endedState_carriesTheMergedIds() {
         var ended = session(0)
         ended.mergedSessionIds = [UUID()]
         let message = SessionStateMessage.ended(ended)

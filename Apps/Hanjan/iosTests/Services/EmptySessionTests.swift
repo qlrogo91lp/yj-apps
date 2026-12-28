@@ -210,7 +210,7 @@ import Testing
         store.start(); store.tapMain()
         var onWatch = try #require(store.session)
         store.end()
-        onWatch.ledger.remove(id: try #require(onWatch.ledger.last).id)
+        try onWatch.ledger.remove(id: #require(onWatch.ledger.last).id)
         store.receive(onWatch)
         #expect(try records().isEmpty)
         #expect(reminders.scheduled.isEmpty)
