@@ -6,14 +6,6 @@ import Testing
 
 /// 끝난 기록에 편집 · 늦은 워치 메시지 · iCloud 잔이 섞여도 종료 시각과 합계가 틀어지지 않는다.
 @MainActor struct RecordSyncTests {
-    private struct SeededRandom: RandomNumberGenerator {
-        var state: UInt64
-        mutating func next() -> UInt64 {
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return state ^ (state >> 33)
-        }
-    }
-
     private static let endTime = Date(timeIntervalSince1970: 100)
     private static let nextDay = Date(timeIntervalSince1970: 50000)
     private let glass = DrinkPresets.soju.alcoholGrams
@@ -133,6 +125,93 @@ import Testing
         try archive.save(first.absorbing(second))
         #expect(try records().map(\.endedAt) == [Date(timeIntervalSince1970: 200)])
         #expect(try shows(#require(records().first), 2))
+    }
+
+    /// 늦게 온 워치 잔은 저장돼 있는데 종료 시각만 이른 기록. 늦은 잔이 iCloud 로 먼저 왔거나 빌드 1 이 저장한 경우다.
+    @Test func storedLateWatchDrink_movesTheEndWhenTheWatchStateIsReadAgain() throws {
+        let store = makeStore()
+        let record = try cloudRecord(glasses: 3)
+        let first = drinks(1, in: record.id)[0]
+        let late = entry(500, source: .watch, sessionId: record.id)
+        try arrive(first, in: record)
+        try arrive(late, in: record)
+        try arrive(entry(50000, sessionId: record.id), in: record)
+        store.receive(snapshot([first, late], of: record))
+        #expect(record.endedAt == Date(timeIntervalSince1970: 500))
+    }
+
+    // MARK: - 안 온 잔이 있는 기록은 지우지 않는다
+
+    @Test func newDrinkAddedAndUndoneBeforeTheRestArrives_keepsTheRecord() throws {
+        let store = makeStore()
+        let record = try cloudRecord(glasses: 1)
+        let new = entry(70, source: .watch, sessionId: record.id)
+        store.receiveEntry(new)
+        store.receiveRemoval(sessionId: record.id, entryId: new.id)
+        #expect(try records().count == 1)
+        try arrive(drinks(1, in: record.id)[0], in: record)
+        #expect(shows(record, 1))
+    }
+
+    @Test func undoneDrinkArrivingAgain_isNotCountedAsTheMissingOne() throws {
+        let store = makeStore()
+        let record = try cloudRecord(glasses: 2)
+        let all = drinks(3, in: record.id)
+        // 합계 2잔에는 all[2] 가 이미 빠져 있다.
+        record.removedEntryIds = [all[2].id]
+        try arrive(all[2], in: record)
+        try arrive(all[1], in: record)
+        store.receiveRemoval(sessionId: record.id, entryId: all[1].id)
+        #expect(try records().count == 1)
+        try arrive(all[0], in: record)
+        #expect(shows(record, 1))
+    }
+
+    @Test func editFromAnotherDeviceWhoseDrinksAreNotHereYet_keepsTheRecord() throws {
+        let store = makeStore()
+        let record = try cloudRecord(glasses: 3)
+        let soju = drinks(3, in: record.id)
+        for item in soju {
+            try arrive(item, in: record)
+        }
+        record.totalGrams = 2 * DrinkPresets.beer.alcoholGrams
+        record.removedEntryIds = Set(soju.map(\.id))
+        try context.save()
+        store.receive(snapshot(soju, of: record))
+        #expect(try records().count == 1)
+        for _ in 0 ..< 2 {
+            try arrive(entry(100, kind: DrinkPresets.beer, sessionId: record.id), in: record)
+        }
+        #expect(record.ledger.countsByKind().map(\.count) == [2])
+    }
+
+    @Test func undoingEverythingAfterMergingWithAnUnsyncedRecord_keepsTheRecord() throws {
+        let missing = try cloudRecord(glasses: 1)
+        let other = try cloudRecord(glasses: 1)
+        let known = drinks(1, in: other.id)[0]
+        try arrive(known, in: other)
+        var merged = snapshot([], of: missing)
+        merged.mergedSessionIds = [other.id]
+        makeStore().receive(merged)
+        // 앱을 다시 켜도 안 온 잔이 있던 기록이라는 것을 기억한다.
+        makeStore().receiveRemoval(sessionId: other.id, entryId: known.id)
+        #expect(try records().count == 1)
+    }
+
+    /// 합계와 잔 목록이 늘 같던 평소 기록은 0잔이 되면 전처럼 지운다.
+    @Test func fullySyncedRecordEditedToZero_isStillRemoved() throws {
+        let store = makeStore()
+        let record = try cloudRecord(glasses: 2)
+        let all = drinks(2, in: record.id)
+        for item in all {
+            try arrive(item, in: record)
+        }
+        let archive = SessionArchive(context: context, defaults: defaults)
+        try RecordStore(context: context, archive: archive).setCount(3, kind: DrinkPresets.soju, in: record, now: Self.nextDay)
+        store.receive(snapshot(all, of: record))
+        try RecordStore(context: context, archive: archive).setCount(0, kind: DrinkPresets.soju, in: record, now: Self.nextDay)
+        store.receive(snapshot(all, of: record))
+        #expect(try records().isEmpty)
     }
 
     // MARK: - 합계

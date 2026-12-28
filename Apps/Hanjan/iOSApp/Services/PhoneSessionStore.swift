@@ -122,11 +122,13 @@ import Foundation
     }
 
     /// 끝난 술자리를 저장한다. 마신 잔이 0잔이면 그 술자리의 기록과 회고 알림을 지운다.
-    /// 합계만 먼저 동기화된 기록과 사용자가 회고를 적은 기록은 0잔이어도 남긴다.
+    /// 아직 안 온 잔이 있을 수 있는 기록과 사용자가 회고를 적은 기록은 0잔이어도 남긴다.
     @discardableResult private func store(ended value: LiveSession) -> Outcome {
         guard save(value) else { return .failed }
         guard let record = try? archive.record(owning: value.id) else { return .deleted }
-        guard record.ledger.drinkEntries.isEmpty, record.totalGrams < 0.01, !AutoPlaceNames(defaults: defaults).isReviewed(record) else {
+        guard record.ledger.drinkEntries.isEmpty, record.totalGrams < 0.01, !archive.wasUnsynced(record),
+              !AutoPlaceNames(defaults: defaults).isReviewed(record)
+        else {
             if record.endedAt != nil { onRecordEnded?(record.id) }
             return .kept
         }

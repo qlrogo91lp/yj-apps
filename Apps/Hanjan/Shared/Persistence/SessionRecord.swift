@@ -80,6 +80,11 @@ import SwiftData
         return grams < 0.01 ? 0 : grams
     }
 
+    /// 잔 목록에 없는 몫이 합계에 있으면 true. 취소된 잔은 이미 합계에서 빠졌을 수 있어 받은 잔으로 치지 않는다 — 애매하면 안 온 잔이 있다고 본다.
+    var mayHaveUnsyncedDrinks: Bool {
+        totalGrams - ledger.totalGrams >= 0.01
+    }
+
     /// `ledger` 를 합친 뒤에도 남는 아직 안 온 몫. 처음 보는 잔은 안 온 잔 가운데 하나일 수 있으므로 그만큼 뺀다 — 같은 잔을 두 번 세지 않는다.
     func unsyncedGrams(afterMerging ledger: DrinkLedger) -> Double {
         let arrived = arrivedGrams

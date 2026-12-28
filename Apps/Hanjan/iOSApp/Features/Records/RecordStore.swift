@@ -65,6 +65,7 @@ struct RecordStore {
     /// 더한 잔의 시각은 종료 시각을 넘지 않는다. 다음 날 고친 시각은 마신 시각이 아니라서 종료 시각을 밀면 안 된다.
     func setCount(_ count: Int, kind: DrinkKind, in record: SessionRecord, now: Date) throws {
         let current = Self.entries(of: record)
+        archive.rememberIfUnsynced(record)
         let missingGrams = record.unsyncedGrams
         let loggedAt = min(now, record.endedAt ?? now)
         let next = EntryEdit.adjust(current, kind: kind, to: count, sessionId: record.id, now: loggedAt)

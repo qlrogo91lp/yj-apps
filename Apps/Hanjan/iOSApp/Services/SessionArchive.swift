@@ -5,6 +5,7 @@ import SwiftData
     private let context: ModelContext
     private let defaults: UserDefaults
     private let deletedKey = "deletedSessionIds"
+    private let unsyncedKey = "unsyncedSessionIds"
     init(context: ModelContext, defaults: UserDefaults = .standard) {
         self.context = context
         self.defaults = defaults
@@ -25,6 +26,18 @@ import SwiftData
         defaults.set(ids.map(\.uuidString).sorted(), forKey: deletedKey)
     }
 
+    /// 안 온 잔이 있어 보이는 기록을 이 기기에 적어 둔다. 저장하거나 편집하면 합계가 바뀌어 알 수 없게 되므로 그 전에 부른다.
+    func rememberIfUnsynced(_ record: SessionRecord) {
+        guard record.mayHaveUnsyncedDrinks else { return }
+        let ids = Set(defaults.stringArray(forKey: unsyncedKey) ?? []).union([record.id.uuidString])
+        defaults.set(ids.sorted(), forKey: unsyncedKey)
+    }
+
+    /// 안 온 잔이 한 번이라도 있던 기록이면 true. 다른 기록과 합쳐진 뒤에도 찾는다. 0잔이 되어도 자동으로 지우지 않는다.
+    func wasUnsynced(_ record: SessionRecord) -> Bool {
+        (defaults.stringArray(forKey: unsyncedKey) ?? []).compactMap(UUID.init(uuidString:)).contains(where: record.owns)
+    }
+
     func record(owning id: UUID) throws -> SessionRecord? {
         try context.fetch(FetchDescriptor<SessionRecord>()).first { $0.owns(sessionId: id) }
     }
@@ -42,6 +55,7 @@ import SwiftData
             ids.contains(where: { record.owns(sessionId: $0) }) || session.owns(sessionId: record.id)
         }
         guard matches.allSatisfy({ deletedIds.isDisjoint(with: $0.mergedSessionIds.union([$0.id])) }) else { return }
+        matches.forEach(rememberIfUnsynced)
         let record = matches.first(where: { $0.id == session.id }) ?? matches.first ?? SessionRecord(id: session.id, startedAt: session.startedAt)
         if record.modelContext == nil { context.insert(record) }
         var merged = session
@@ -51,9 +65,10 @@ import SwiftData
                                  longitude: session.longitude, ledger: session.ledger,
                                  mergedSessionIds: record.mergedSessionIds.union(session.mergedSessionIds))
         }
-        // 이미 끝난 기록에 있던 잔은 그 종료 시각에 반영돼 있다. 그 뒤에 처음 들어온 잔만 종료 시각을 늦출 수 있다.
+        // 이미 끝난 기록에 있던 iPhone 잔은 종료 시각을 늦추지 않는다. 편집으로 더한 잔일 수 있고, 그 시각은 마신 시각이 아니다.
+        // 워치 잔은 편집으로 생기지 않으므로, iCloud 로 먼저 와 있던 늦은 잔도 종료 시각을 늦춘다.
         let settledEnd = matches.compactMap(\.endedAt).max()
-        let settledIds = Set(matches.filter { $0.endedAt != nil }.flatMap { ($0.entries ?? []).map(\.id) })
+        let settledIds = Set(matches.filter { $0.endedAt != nil }.flatMap(\.ledger.activeEntries).filter { $0.source == .phone }.map(\.id))
         var ledger = record.ledger
         ledger.merge(session.ledger)
         for old in matches {
