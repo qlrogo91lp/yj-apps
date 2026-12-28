@@ -59,6 +59,8 @@ swift -swift-version 5 video/grab.swift out/ralli-header.mp4 out
 | `mockups/golf-search.html` | `golfSearch` — 왼쪽 문구 + 크게 보이는 실제 워치. 타수 입력 → 퍼팅 전환 → 퍼팅 입력. 헤더와 같은 입력 이미지, 한국어·영어 전환 (`--lang ko\|en`) | 2880x1920 · 10초 | **제작 완료 (10-26)** · 한국어·영어 MP4 |
 | `mockups/golf-onboarding.html` | `golfOnboardingMode` — 검색 장면에서 왼쪽 문구를 뺀 워치 하나. 타수 입력 → 퍼팅 전환(모드 버튼 탭을 크게) → 퍼팅 입력. 앱 온보딩 1페이지에 쓴다. 입력 `inputs/golf-watch.png` · `inputs/golf-swing-icon.png` | 1200x1500 (4:5) · 10초 | **적용 (10-26)** · 언어 공통 한 벌 |
 | 〃 | `golfOnboardingCrown` — 크라운을 돌리면 카운터가 위로 밀리고 스코어카드가 올라왔다 돌아온다. 앱 온보딩 2페이지에 쓴다. 입력 위 둘 + `inputs/golf-scorecard.png` (스코어카드 워치 스크린샷의 시계를 10:23 으로 맞추고 연결 끊김 아이콘을 지운 것) | 1200x1500 (4:5) · 10초 | **적용 (10-26)** · 언어 공통 한 벌 |
+| `mockups/hanjan-header.html` | `hanjanHeader` — 왼쪽 노란 원과 잔 수, 오른쪽 워치. `짠만` → `한 잔`을 누르면 원과 워치가 함께 2잔에서 3잔이 된다. 문구 없음. 입력 `inputs/golf-watch.png` · `inputs/hanjan-watch-toast.png` | 3840x1646 · 8초 | **확정 (12-28)** · MP4 |
+| `mockups/hanjan-search.html` | `hanjanSearch` — 왼쪽 문구 + 오른쪽 큰 워치. 흐름은 헤더와 같다. 한국어·영어 전환 (`--lang ko\|en`), 워치 화면은 양쪽 모두 한국어. 입력은 헤더와 같다 | 2880x1920 · 8초 | **확정 (12-28)** · 한국어·영어 MP4 |
 
 워치 숫자는 스크린샷 한 장(30:15) 위에 코드로 다시 그린다. 워치 시스템 글꼴 `"SF Compact"` 를 캔버스에서 쓸 수 있어 원본과 같게 나온다.
 배경이 단색인 자리(ME/OPP · Undo · 연결 끊김 아이콘)는 배경색으로 덮는다 — 헤더는 전부, 검색 결과는 실제 화면이라 아이콘만. 좌표는 시안의 `WI`(화면) · `CROWN`(크라운)에 있다.
@@ -134,3 +136,23 @@ swift -swift-version 5 video/encode.swift out/onb-golf-mode/frames out/onboardin
 출력 `out/onboarding-crown.mp4`). 정지 이미지(`OnboardingCrown`)는 `out/onb-golf-crown/frames/f00120.png`(4.0초) 프레임(스코어카드가 다 올라온 순간)이다.
 3페이지 정지 이미지(`OnboardingComplication`)는 `watch-complication.png`(1266×1542)를 `golf-watch.png`(1266 폭으로 줄인 것) 위 (0,0)에 얹고
 높이 1500 으로 줄여 가운데 1200 폭을 자른 것 — 영상 도구를 쓰지 않았다. 링 위치는 앱 코드(`OnboardingComplicationRing`)가 갖는다.
+
+## 한잔 헤더 · 검색 영상 출력본
+
+- 파일: `out/hanjan-header.mp4` · `out/hanjan-search-ko.mp4` · `out/hanjan-search-en.mp4`
+- 공통: 30fps · 8초 · H.264 + 무음 AAC. App Store 업로드 전.
+- `inputs/hanjan-watch-toast.png` 는 워치 짠 모드 화면 스크린샷(Apple Watch Ultra, 422×514)이다. `inputs/golf-watch.png` 는 골프와 같은 본체 사진이다.
+
+```bash
+python3 video/build-render.py mockups/hanjan-header.html out/hanjan-header \
+  --scene hanjanHeader --size 3840x1646 --seconds 8 --lang ko --images inputs/golf-watch.png inputs/hanjan-watch-toast.png
+python3 video/capture.py out/hanjan-header
+swift -swift-version 5 video/encode.swift out/hanjan-header/frames out/hanjan-header.mp4 30
+
+for L in ko en; do
+  python3 video/build-render.py mockups/hanjan-search.html out/hanjan-search-$L \
+    --scene hanjanSearch --size 2880x1920 --seconds 8 --lang $L --images inputs/golf-watch.png inputs/hanjan-watch-toast.png
+  python3 video/capture.py out/hanjan-search-$L
+  swift -swift-version 5 video/encode.swift out/hanjan-search-$L/frames out/hanjan-search-$L.mp4 30
+done
+```

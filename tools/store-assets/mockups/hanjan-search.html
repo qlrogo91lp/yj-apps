@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한잔 검색 결과 영상 시안</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0d0d; color: #f2f2f2; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
+  main { max-width: 1440px; margin: auto; padding: 24px; }
+  canvas { display: block; width: 100%; border-radius: 12px; background: #000; }
+  .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 16px 0 28px; }
+  button { font: inherit; font-size: 14px; min-height: 40px; padding: 8px 16px; color: inherit; background: transparent; border: 1px solid #444; border-radius: 20px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #3d3308; border-color: #ffcc00; color: #ffcc00; }
+  input { flex: 1; min-width: 160px; accent-color: #ffcc00; }
+  output { font-size: 14px; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
+  .small { width: 390px; max-width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <canvas data-scene="hanjanSearch" data-size="2880x1920" data-full="1" role="img" aria-label="왼쪽 문구와 오른쪽 Apple Watch의 한잔 화면이 함께 움직이는 검색 결과 영상"></canvas>
+  <div class="controls"><button type="button" data-lang="ko">한국어</button><button type="button" data-lang="en">English</button><button type="button" id="play">일시정지</button><input id="scrub" type="range" min="0" max="7.99" step="0.01" value="0" aria-label="영상 시간"><output id="time" for="scrub"></output>
+    <button type="button" data-time="1">처음</button><button type="button" data-time="2.6">짠만 누른 뒤</button><button type="button" data-time="6">한 잔 누른 뒤</button></div>
+  <h2>휴대폰에서 보이는 크기</h2>
+  <canvas class="small" data-scene="hanjanSearch" data-size="2880x1920" role="img" aria-label="왼쪽 문구와 오른쪽 Apple Watch의 한잔 화면이 함께 움직이는 검색 결과 영상, 작은 크기"></canvas>
+</main>
+<script>
+(function () {
+  'use strict';
+  const TAU = Math.PI * 2, PERIOD = 8;
+  // 앱의 BrandColor.amber (Display P3 1.0 / 0.8 / 0.0) 를 시뮬레이터 사진에 찍힌 값으로 옮긴 것
+  const AMBER = '#ffc900';
+  const FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif';
+  const WATCH_FONT = '"SF Compact Text", "SF Compact", "Apple SD Gothic Neo", -apple-system, sans-serif';
+  const WATCH_DIGIT = '"SF Compact Display", "SF Compact", "Apple SD Gothic Neo", -apple-system, sans-serif';
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const ease = t => t * t * (3 - 2 * t);
+  const out = t => 1 - Math.pow(1 - t, 3);
+  const mod = t => ((t % PERIOD) + PERIOD) % PERIOD;
+
+  // 흐름: 짠만(점이 참) → 한 잔(2 → 3, 원이 한 칸) → 처음 화면으로 서서히 돌아감
+  const LIMIT = 8, TOAST = 1.6, DRINK = 4.6, FILL = .9, BACK = 7.25;
+  const RATIO = '2번 중 1번만 마셔요';
+  function stateAt(t) {
+    const dot = t >= TOAST && t < DRINK;
+    return {
+      count: t >= DRINK ? 3 : 2,
+      level: 2 + ease(clamp((t - DRINK) / FILL)),
+      dot,                                       // 짠만 한 횟수를 채우는 점 (every 2 → 점 1개)
+      back: ease(clamp((t - BACK) / (PERIOD - BACK))),   // 0 → 1: 처음 화면으로 돌아가는 정도
+      drinkTurn: dot,                            // 점이 다 차면 마실 차례 → 버튼이 `한 잔`
+      notice: t >= TOAST && t < TOAST + 2 ? '짠만 했어요' : RATIO   // ToastNotice: 누른 뒤 2초
+    };
+  }
+
+  const IMG = { body: new Image(), screen: new Image() };
+  IMG.body.src = '../inputs/golf-watch.png';
+  IMG.screen.src = '../inputs/hanjan-watch-toast.png';
+  // 워치 본체 사진(3705×4575)을 폭 1266 으로 본 좌표. GolfCounter 영상과 같은 본체 · 스트랩이다.
+  const WI = { w: 1266, h: 1266 * 4575 / 3705, x0: 190.7, x1: 1075.0, y0: 260.4, y1: 1304.2 };
+  // 앱 화면은 Apple Watch Ultra 스크린샷 픽셀(422×514) 좌표로 그린다.
+  const SCREEN = { w: 422, h: 514, scale: 1.96 };
+  SCREEN.x = (WI.x0 + WI.x1) / 2 - SCREEN.w * SCREEN.scale / 2;
+  SCREEN.y = (WI.y0 + WI.y1) / 2 - SCREEN.h * SCREEN.scale / 2;
+
+  function text(ctx, value, x, y, size, color, weight = 500, family = FONT, align = 'center', base = 'alphabetic', spacing = 0) {
+    ctx.font = `${weight} ${size}px ${family}`; ctx.fillStyle = color; ctx.letterSpacing = `${spacing}px`;
+    ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(value, x, y); ctx.letterSpacing = '0px';
+  }
+  function pill(ctx, x, y, w, h, color) {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fillStyle = color; ctx.fill();
+  }
+  function disc(ctx, x, y, r, color) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = color; ctx.fill();
+  }
+  // 누른 자리 표시. GolfCounter 영상과 같은 모양이다.
+  function tap(ctx, t, at, x, y, size) {
+    const p = (t - at + .18) / .64; if (p < 0 || p > 1) return;
+    const a = Math.sin(p * Math.PI), r = (11 + out(p) * 23) * size;
+    ctx.strokeStyle = `rgba(255,255,245,${a * .9})`; ctx.lineWidth = 2 * size;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    disc(ctx, x, y, 7 * size, `rgba(255,255,245,${a * .65})`);
+  }
+  // SwiftUI Capsule 은 모서리가 연속 곡률이라 위아래 직선이 반원보다 늦게 시작한다. 사진의 버튼 윤곽(높이 96)에 맞춘 값이다.
+  function capsule(ctx, x, y, w, h, color) {
+    const r = h / 2, k = r / 48, d = 34 * k, c = Math.sqrt(r * r - d * d), f = Math.min(76 * k, w / 2), q = f - 39 * k, a = 18 * k;
+    const R = x + w, B = y + h, m = y + r, ang = Math.asin(d / r), px = r - c, py = r - d, ux = px + a * d / r, uy = py - a * c / r;
+    ctx.beginPath(); ctx.moveTo(x + f, y); ctx.lineTo(R - f, y);
+    ctx.bezierCurveTo(R - f + q, y, R - ux, y + uy, R - px, y + py); ctx.arc(R - r, m, r, -ang, ang);
+    ctx.bezierCurveTo(R - ux, B - uy, R - f + q, B, R - f, B); ctx.lineTo(x + f, B);
+    ctx.bezierCurveTo(x + f - q, B, x + ux, B - uy, x + px, B - py); ctx.arc(x + r, m, r, Math.PI - ang, Math.PI + ang);
+    ctx.bezierCurveTo(x + ux, y + uy, x + f - q, y, x + f, y); ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+  }
+  // 워치 글자는 숫자(SF Compact)와 한글(Apple SD Gothic Neo)의 크기 · 굵기가 달라 토막마다 따로 놓는다.
+  // 토막: [글자, 보이는 왼쪽 끝 x, 크기, 굵기, 자간]
+  function runs(ctx, list, y, color) {
+    for (const [value, left, size, weight, spacing = 0] of list) {
+      ctx.font = `${weight} ${size}px ${WATCH_FONT}`; ctx.letterSpacing = `${spacing}px`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = color; ctx.fillText(value, left + ctx.measureText(value).actualBoundingBoxLeft, y); ctx.letterSpacing = '0px';
+    }
+  }
+  // 진행 중 화면. 바탕은 실제 스크린샷(짠 2 · 3잔 · 빈 점 · 짠만)이고, 위쪽 유리 버튼과 페이지 점은 사진 그대로다.
+  // 글자 · 막대 · 점 · 아래 버튼은 같은 자리에 같은 글꼴 · 크기 · 색으로 다시 그린다. 좌표는 스크린샷 픽셀.
+  function appScreen(ctx, t) {
+    const s = stateAt(t), bg = '#0d0d0d';
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(IMG.screen, 0, 0, SCREEN.w, SCREEN.h);
+    ctx.fillStyle = '#2c2c2c'; ctx.fillRect(58, 59, 58, 34); ctx.fillRect(303, 59, 58, 34);
+    text(ctx, '소주', 86.8, 87, 31, '#fff', 500, WATCH_FONT, 'center', 'alphabetic', -.5);
+    runs(ctx, [['짠', 307, 31, 500], ['2', 342.4, 33, 600]], 87, AMBER);
+    ctx.fillStyle = bg; ctx.fillRect(172, 40, 78, 34); ctx.fillRect(0, 150, 422, 300);
+    text(ctx, '9:41', 211.6, 67.7, 33, '#fff', 500, WATCH_FONT, 'center', 'alphabetic', .5);
+    const n = (v, a) => { if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a; text(ctx, String(v), 176.6, 195.2, 57.4, '#fff', 700, WATCH_DIGIT); ctx.restore(); };
+    if (s.back > 0) { n(3, 1 - s.back * 2); n(2, s.back * 2 - 1); } else n(s.count, 1);
+    runs(ctx, [['/', 203.7, 29, 400], [String(LIMIT), 222, 29.2, 400], ['잔', 239.3, 26, 400]], 194.9, '#919197');
+    pill(ctx, 4, 223, 414, 12, '#313131');
+    if (s.back > 0) { ctx.save(); ctx.globalAlpha *= 1 - s.back; pill(ctx, 4, 223, 414 * 3 / LIMIT, 12, AMBER); ctx.restore(); pill(ctx, 4, 223, 414 * 2 / LIMIT, 12, AMBER); }
+    else pill(ctx, 4, 223, 414 * s.level / LIMIT, 12, AMBER);
+    disc(ctx, 211, 259, 10, s.dot ? AMBER : '#4c3c00');
+    if (s.notice === RATIO) runs(ctx, [['2', 113, 28, 400], ['번', 128.7, 25.2, 400], ['중', 156, 25.2, 400], ['1', 185.3, 28, 400], ['번만', 198.2, 25.2, 400], ['마셔요', 248.2, 25.2, 400]], 309.4, AMBER);
+    else text(ctx, s.notice, 211.5, 309.6, 25.2, AMBER, 400, WATCH_FONT);
+    capsule(ctx, 4, 345, 135, 96, '#252525'); text(ctx, '취소', 71.2, 403.7, 26.6, '#fff', 600, WATCH_FONT);
+    capsule(ctx, 149, 345, 269, 96, s.drinkTurn ? AMBER : '#3f330a');
+    text(ctx, s.drinkTurn ? '한 잔' : '짠만', 283, 403.7, 26.8, s.drinkTurn ? '#000' : AMBER, 600, WATCH_FONT, 'center', 'alphabetic', s.drinkTurn ? .6 : 0);
+    tap(ctx, t, TOAST, 366, 393, 1.25); tap(ctx, t, DRINK, 366, 393, 1.25);
+  }
+  // 본체 사진을 통째로 그리고(오려내거나 흐리게 하지 않는다) 화면 안쪽만 한잔 화면으로 바꾼다.
+  function watchFace(ctx, t) {
+    if (!Object.values(IMG).every(im => im.complete && im.naturalWidth)) return;
+    ctx.save();
+    ctx.drawImage(IMG.body, 0, 0, WI.w, WI.h);
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.roundRect(WI.x0 + 25, WI.y0 + 25, WI.x1 - WI.x0 - 50, WI.y1 - WI.y0 - 50, 215); ctx.fill();
+    // 화면 바탕(#0d0d0d)은 검은 부분에만 깔리도록 lighten 으로 그린다. 티타늄 테두리는 그대로 남는다.
+    ctx.save(); ctx.globalCompositeOperation = 'lighten'; ctx.fillStyle = '#0d0d0d';
+    ctx.beginPath(); ctx.roundRect(WI.x0 - 10, WI.y0 - 10, WI.x1 - WI.x0 + 20, WI.y1 - WI.y0 + 20, 235); ctx.fill(); ctx.restore();
+    // 스크린샷 모서리는 화면 유리 모양대로 자른다.
+    ctx.translate(SCREEN.x, SCREEN.y); ctx.scale(SCREEN.scale, SCREEN.scale);
+    ctx.beginPath(); ctx.roundRect(0, 0, SCREEN.w, SCREEN.h, 108); ctx.clip(); appScreen(ctx, t);
+    ctx.restore();
+  }
+
+  const COPY = {
+    ko: { title: ['정한 만큼만,', '천천히.'], notes: ['두 번 중 한 번은 쉬어가요', '이번엔 쉬어가요', '한도까지 5잔 남았어요'], size: 70, note: 31 },
+    en: { title: ['Your limit,', 'your pace.'], notes: ['Sit out every other round', 'Sitting this one out', '5 left until your limit'], size: 70, note: 31 }
+  };
+  const WATCH = { cx: 861, h: 800 }, LEFT = 76;
+  function label(ctx, t, language) {
+    const copy = COPY[language];
+    text(ctx, copy.title[0], LEFT, 352, copy.size, AMBER, 700, FONT, 'left');
+    text(ctx, copy.title[1], LEFT, 444, copy.size, '#fff', 700, FONT, 'left');
+    disc(ctx, LEFT + 9, 520, 7, AMBER);
+    // 앞 문구가 먼저 사라지고 다음 문구가 나타난다. 두 문구가 겹쳐 보이는 순간이 없다.
+    const starts = [BACK + .12 - PERIOD, TOAST, DRINK], ends = [TOAST, DRINK, BACK + .12];
+    copy.notes.forEach((note, i) => {
+      const at = i === 0 && t > BACK ? t - PERIOD : t;
+      const a = ease(clamp((at - starts[i] - .14) / .24)) * (1 - ease(clamp((at - ends[i]) / .14)));
+      if (a <= 0) return;
+      ctx.save(); ctx.globalAlpha *= a; text(ctx, note, LEFT + 27, 531, copy.note, '#d6d6d6', 500, FONT, 'left'); ctx.restore();
+    });
+  }
+  function rawSearch(ctx, t, language) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1200, 800);
+    const s = WATCH.h / WI.h;
+    ctx.save(); ctx.translate(WATCH.cx - WI.w * s / 2, 0); ctx.scale(s, s); watchFace(ctx, t); ctx.restore();
+    label(ctx, t, language);
+  }
+  // 앱 화면은 한국어만 있어서 영어판도 워치 화면은 한국어다 (Apps/Hanjan/APPSTORE.md). 왼쪽 문구만 바뀐다.
+  function hanjanSearch(ctx, W, H, t, language = 'ko') {
+    const lang = COPY[language] ? language : 'en'; t = mod(t);
+    ctx.save(); ctx.scale(W / 1200, H / 800); rawSearch(ctx, t, lang);
+    ctx.restore();
+  }
+  const scenes = { hanjanSearch };
+
+  // ---- 브라우저에서 보는 재생기. 영상으로 뽑을 때는 캔버스가 없어 아무것도 하지 않는다.
+  const canvases = Array.from(document.querySelectorAll('canvas[data-scene]'));
+  const params = new URLSearchParams(location.search), frozen = params.has('t');
+  let lang = params.get('lang') === 'en' ? 'en' : 'ko';
+  let time = frozen ? mod(Number(params.get('t')) || 0) : 0, last = performance.now();
+  let playing = !frozen && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const play = document.getElementById('play'), scrub = document.getElementById('scrub'), output = document.getElementById('time');
+  function draw() {
+    for (const c of canvases) {
+      const [w, h] = c.dataset.size.split('x').map(Number);
+      const width = c.dataset.full ? w : Math.round(c.getBoundingClientRect().width * Math.min(devicePixelRatio || 1, 3)), height = Math.round(width * h / w);
+      if (c.width !== width || c.height !== height) { c.width = width; c.height = height; }
+      scenes[c.dataset.scene](c.getContext('2d'), width, height, time, lang);
+    }
+    if (!play) return;
+    play.textContent = playing ? '일시정지' : '재생'; scrub.value = time; output.value = `${time.toFixed(1)} / ${PERIOD}초`;
+    document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  }
+  if (play) {
+    play.addEventListener('click', () => { playing = !playing; draw(); });
+    scrub.addEventListener('input', () => { playing = false; time = Number(scrub.value); draw(); });
+    document.querySelectorAll('[data-time]').forEach(b => b.addEventListener('click', () => { playing = false; time = Number(b.dataset.time); draw(); }));
+    document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { lang = b.dataset.lang; draw(); }));
+  }
+  function tick(now) { if (playing) { time = mod(time + Math.min((now - last) / 1000, .1)); draw(); } last = now; requestAnimationFrame(tick); }
+  if (canvases.length) Promise.all(Object.values(IMG).map(im => im.decode())).then(() => { addEventListener('resize', draw); draw(); requestAnimationFrame(tick); });
+})();
+</script>
+</body>
+</html>
