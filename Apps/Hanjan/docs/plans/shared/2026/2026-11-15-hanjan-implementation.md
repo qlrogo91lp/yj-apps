@@ -30,7 +30,7 @@
   - `취소`: Ralli `UndoButton` 과 같은 캡슐 — `.buttonStyle(.plain)`, 흰색 10% 채움 + 흰색 20% 테두리. 비활성은 40% 불투명
   - `짠만`: 같은 캡슐 모양, 테두리 없이 앰버 20% 채움 + 앰버 글자
   - `종료` · 삭제: 같은 캡슐 모양, 테두리 없이 `BrandColor.danger` 20% 채움 + `BrandColor.danger` 글자
-  - `짠` 캡슐: 입력 화면 맨 위 줄을 좌우로 벌려 왼쪽에 술 종류 캡슐, 오른쪽 끝에 같은 높이의 `짠` 캡슐(`.plain` 버튼). 끔: 보조색 글자 + 흰색 10% 배경 / 켬: 앰버 글자 + 앰버 20% 배경 (HaruchiFit `SessionView.modeButton` 의 색 규칙). 누를 때마다 끔 → 2번 중 1번 → 3번 중 1번 → 끔. 폰은 술 선택 칩 줄의 오른쪽 끝
+  - `짠`·`짠 2` 버튼: 워치는 입력 페이지 위쪽에서 왼쪽이 술 종류 버튼, 오른쪽이 `짠` 버튼(시스템 toolbar 버튼, 켜면 앰버 글자). 누를 때마다 끔 ↔ 2번 중 1번. 끔일 때도 `짠 2` 폭을 유지한다. iPhone 은 진행 중 화면 오른쪽 위 toolbar 버튼
   - 한도 초과 상태의 주 버튼만 `.tint(BrandColor.danger)`
   - 폰·워치·Live Activity 가 같은 규칙을 쓴다. 버튼은 각 타깃의 `Components/` 에 컴포넌트로 두고 화면마다 다시 꾸미지 않는다
 - 화면에 보이는 잔 수는 **소주 환산, 0.5 단위 반올림**. 정수면 소수점 없이 (`5`, `7.5`)
@@ -39,9 +39,12 @@
 - 한도 단계: 80% 이상 `warning`, 100% 이상 `reached`, 100% 초과 `exceeded`(빨강). 입력은 막지 않는다
 - 자동 종료: 마지막 입력(없으면 시작) 후 3시간. 종료 시각은 그 마지막 입력 시각
 - 다음 날 회고 알림: 세션 종료 후 6시간 이상 지난 가장 이른 오전 10:00
-- 경과 시간은 타이머로 세지 않는다. `startedAt` 에서 계산해 **분 단위**("1시간 12분")로 보이고 화면이 켜져 있는 동안 1분마다 갱신한다. 폰과 워치가 각자 계산한다
+- 이 버전은 **한국어만** 낸다. 프로젝트 개발 언어(`localizations.development`)를 `ko` 로 둬 네 번들(iPhone·워치·LiveActivity·컴플리케이션)의 `CFBundleDevelopmentRegion` 이 `ko` 가 되게 하고, 영어 리소스는 두지 않는다. 날짜 글자는 `RecordFormat` 을 쓴다
+- **마신 잔이 0잔인 술자리는 기록에 남기지 않는다** (짠만 누른 경우, 모두 취소한 경우 포함). 종료(수동·3시간 자동·워치에서 온 종료) 때 `PhoneSessionStore` 가 그 술자리의 기록 하나만 지우고 회고 알림을 예약하지 않는다. 삭제 이력(`markDeleted`)에는 올리지 않고 `EmptySessions`(폰 `UserDefaults`, 최근 20개)에 남겨, 늦게 도착한 잔이 있으면 그때 기록을 만든다. 이미 저장돼 있는 예전 0잔 기록은 건드리지 않는다. 종료 확인 문구는 `EndConfirmCopy`(폰·워치 같이 씀): 0잔이면 "마신 잔이 없어요" / "지금 종료하면 기록이 남지 않아요." / `취소` `종료`
+- 장소 이름: `PlaceNameFiller`(iOS)가 채운다. `PhoneSessionStore.onRecordEnded`(기록이 남는 종료에서만)에서 바로, 앱을 열 때 최근 기록 3개까지, 상세를 열 때. 같은 기록의 조회는 하나만 돈다. 사용자가 적은 이름은 덮어쓰지 않는다. 지도 서비스는 가짜로 바꿔 테스트한다
+- 경과 시간은 타이머로 세지 않는다. `startedAt` 에서 계산해 **분 단위**("1시간 12분". 1시간이 안 되면 "53분", 정각은 "1시간 0분" — `ElapsedTime` 을 폰과 워치가 같이 쓴다)로 보이고 화면이 켜져 있는 동안 1분마다 갱신한다. 폰과 워치가 각자 계산한다
 - 캘린더·통계에서 세션의 날짜는 **시작 시각** 기준
-- 짠 모드: 세션은 항상 끔으로 시작하고 **진행 중 입력 화면에서** 켠다 (`every` = nil(끔) · 2 · 3). 시작 화면에는 선택이 없다. **바꾼 시각 이후에 누른 횟수**로 차례를 계산하고 **주기의 마지막 차례에만 마신다** — 바꾸면 점이 1번부터 다시 시작한다. 양쪽 기기 중 나중에 바꾼 설정이 이긴다.
+- 짠 모드: 세션은 항상 끔으로 시작하고 **진행 중 입력 화면에서** 켠다 (`every` = nil(끔) · 2. 예전 빌드가 저장한 3 은 그대로 읽고, 한 번 누르면 꺼진다). 시작 화면에는 선택이 없다. **바꾼 시각 이후에 누른 횟수**로 차례를 계산하고 **주기의 마지막 차례에만 마신다** — 바꾸면 점이 모두 빈 상태에서 다시 시작한다. 점은 **마시지 않고 짠만 한 횟수**이고 개수는 `every - 1` 이다. 양쪽 기기 중 나중에 바꾼 설정이 이긴다.
   `짠만` 은 알코올 0 인 기록으로 장부에 남는다. 한도·통계·술별 잔 수는 실제 마신 잔만 센다
 
 ## Review Focus
@@ -192,8 +195,8 @@ struct DrinkLedger {
 struct LiveSession: Identifiable { let id: UUID; let startedAt: Date; var endedAt: Date?; var limit: Double; var currentKindId: UUID
     var toast: ToastSetting                          // struct ToastSetting { let every: Int? /* nil 끔, 2, 3 */; let changedAt: Date }
     mutating func setToast(every: Int?, at: Date)
-    var toastProgress: ToastProgress?                // 다음에 누를 차례. struct ToastProgress { filled: Int; total: Int; var isDrinkTurn: Bool { filled == total } }
-                                                     // filled = (loggedAt > toast.changedAt 인 activeEntries 수) % every + 1. 끔이면 nil
+    var toastProgress: ToastProgress?                // 짠 모드 점. struct ToastProgress { filled: Int; total: Int; var isDrinkTurn: Bool { filled == total } }
+                                                     // filled = (loggedAt > toast.changedAt 인 activeEntries 수) % every, total = every - 1. 끔이면 nil
     func makeEntry(id: UUID, at: Date, kind: DrinkKind, source: DrinkEntry.Source) -> DrinkEntry   // 차례에 따라 한 잔 또는 짠만
     var latitude: Double?; var longitude: Double?; var ledger: DrinkLedger
     var lastActivityAt: Date                         // 마지막 잔 시각, 없으면 startedAt
@@ -250,7 +253,7 @@ func test_zeroAbvKind_addsZeroGrams()        { /* abv 0 → totalGrams 변화 �
 func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 → totalGrams == soju.g, drinkEntries.count 1, activeEntries.count 3, last 는 짠만일 수 있다 */ }
 ```
 
-`LiveSessionTests`: `test_toastEvery3_drinksOnThirdTap`(0개 → filled 1 짠만, 1개 → filled 2 짠만, 2개 → filled 3 한 잔, 3개 → 다시 filled 1), `test_toastEvery2_undoRestoresTurn`(짠만·한 잔 뒤 취소 → 다시 한 잔 차례), `test_toastOff_alwaysDrink`(toastProgress nil, makeEntry 는 항상 한 잔), `test_setToastMidSession_restartsCycle`(끔으로 5잔 뒤 every 3 으로 바꾸면 filled 1, 그 뒤 2번 누르면 filled 3 한 잔 차례), `test_merging_laterToastChangeWins`, `test_lateEntryAfterEnd_mergesIntoEndedSession`, `test_absorbing_keepsEarlierIdAndAllEntries`(양쪽 잔 수 합 == 결과 잔 수, 결과 id == 이른 쪽), `test_shouldAutoEnd_after3HoursFromLastEntry`(2:59 false, 3:00 true)
+`LiveSessionTests`: `test_toastEvery2_alternatesOneDot`(0개 → filled 0 짠만, 1개 → filled 1 한 잔, 2개 → 다시 filled 0), `test_toastEvery2_undoRestoresTurn`(짠만·한 잔 뒤 취소 → 다시 한 잔 차례), `test_toastOff_alwaysDrink`(toastProgress nil, makeEntry 는 항상 한 잔), `test_setToastMidSession_restartsCycle`(끔으로 5잔 뒤 every 2 로 바꾸면 filled 0, 그 뒤 1번 누르면 filled 1 한 잔 차례), `test_merging_laterToastChangeWins`, `test_lateEntryAfterEnd_mergesIntoEndedSession`, `test_absorbing_keepsEarlierIdAndAllEntries`(양쪽 잔 수 합 == 결과 잔 수, 결과 id == 이른 쪽), `test_shouldAutoEnd_after3HoursFromLastEntry`(2:59 false, 3:00 true)
 `LimitLevelTests`: limit 8 → 6.3 normal, 6.4 warning, 8.0 reached, 8.1 exceeded / limit 0 → 크래시 없이 limit 1 로 취급 / `crossed(.normal,.warning) == .warning`, `crossed(.warning,.warning) == nil`, `crossed(.reached,.exceeded) == nil`
 `SojuFormatTests`: 5.0→"5", 7.4→"7.5", 7.24→"7", .nan→"0"
 `MessageRoundTripTests`: 메시지 6종 모두 `Type(from: m.toDictionary()) == m`, 잔 30개가 든 `SessionStateMessage` 포함
@@ -282,9 +285,9 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] `tick()`(화면이 켜질 때·1분마다): `shouldAutoEnd` 면 `end()`. 폰에서 온 종료·상태 메시지로 끝난 세션은 로컬을 비운다
 - [ ] 햅틱: `한 잔` 은 `.click`, `LimitLevel.crossed` 가 warning 이면 `.notification`, reached 면 `.failure`
 - [ ] `tapMain()` 은 `session.makeEntry(...)` 로 만든 기록을 넣는다 (짠 모드면 차례에 따라 한 잔 또는 짠만).
-- [ ] 짠 모드 화면: 입력 페이지 맨 위 줄 오른쪽의 `짠` 캡슐로 켠다(`cycleToast()`). 바꾼 직후 "짠 모드 3번 중 1번" 2초, 끄면 "짠 모드 끔". 변경은 `SessionStateMessage` 로 전파된다. 켜져 있으면 숫자 옆에 원형 점(`toastProgress.filled` 개 채움 / `total` 개), 주 버튼은 마실 차례 `한 잔`(앰버 채움) · 아니면 `짠만`(앰버 20% 채움). `짠만` 직후 "짠만 했어요" 2초. 햅틱은 `짠만` 도 `.click`. 시작 화면과 2페이지에는 짠 모드 UI 를 두지 않는다
-- [ ] 화면: 시작(앱 이름 + `시작`) / 진행 중(술 이름 ⌄, `5 / 8잔`, 막대, `[취소][한 잔]` 폭 1:3) / exceeded 는 숫자·막대·버튼 빨강 / 취소 직후 "소주 1잔 취소됨" 2초. 진행 중은 가로 페이지 2장(아래에 페이지 점): 1페이지 입력, 2페이지 경과 시간 · 시작 시각("19:30 시작") · 술별 잔 수 · `종료`(빨강 테두리) → 종료 확인. 1페이지에는 종료 버튼을 두지 않는다
-- [ ] 테스트 먼저: `watchosTests/Services/WatchSessionStoreTests.swift` (전송은 가짜 `ConnectivityService` 대역 또는 전송 클로저 주입, `now` 주입) — `tapMain` 3번 뒤 `undo` → 잔 2개 / 짠 모드 3번 중 1번에서 `tapMain` 3번 → 마신 잔 1개 / 3시간 뒤 `tick()` → 세션 종료·로컬 비움 / 폰에서 온 같은 id 상태 메시지는 병합되고 잔이 줄지 않는다 / 재실행 복원(저장 → 새 인스턴스 → 같은 세션)
+- [ ] 짠 모드 화면: 입력 페이지 오른쪽 위의 `짠` 버튼으로 켠다(`cycleToast()`). 켜져 있는 동안 점 아래에 "2번 중 1번만 마셔요" 를 계속 보이고(`ToastNotice`, 폰도 같다), 끄면 "짠 모드 끔" 2초. 변경은 `SessionStateMessage` 로 전파된다. 켜져 있으면 막대 아래에 원형 점(폰은 원 아래)(`toastProgress.filled` 개 채움 / `total` 개), 주 버튼은 마실 차례 `한 잔`(앰버 채움) · 아니면 `짠만`(앰버 20% 채움). `짠만` 직후 "짠만 했어요" 2초. 햅틱은 `짠만` 도 `.click`. 시작 화면과 2페이지에는 짠 모드 UI 를 두지 않는다
+- [ ] 화면: 시작(앱 이름 + `시작`) / 진행 중(술 이름, `5 / 8잔`, 막대, `[취소][한 잔]` 폭 1:3) / exceeded 는 숫자·막대·버튼 빨강 / 취소 직후 "소주 1잔 취소됨" 2초. 진행 중은 가로 페이지 2장(아래에 페이지 점): 1페이지 입력, 2페이지 경과 시간(숫자는 크게, `시간`·`분` 은 절반 크기) · 시작 시각("19:30 시작") · 술별 잔 수("소주 4  위스키 1" 을 이어 놓고 넘치면 다음 줄, 잔 수만 굵은 앰버) · 화면 아래 `종료` → 종료 확인. 여섯 종류까지 스크롤 없이 `종료` 가 보인다. 1페이지에는 종료 버튼을 두지 않는다
+- [ ] 테스트 먼저: `watchosTests/Services/WatchSessionStoreTests.swift` (전송은 가짜 `ConnectivityService` 대역 또는 전송 클로저 주입, `now` 주입) — `tapMain` 3번 뒤 `undo` → 잔 2개 / 짠 모드에서 `tapMain` 2번 → 마신 잔 1개 / 3시간 뒤 `tick()` → 세션 종료·로컬 비움 / 폰에서 온 같은 id 상태 메시지는 병합되고 잔이 줄지 않는다 / 재실행 복원(저장 → 새 인스턴스 → 같은 세션)
 - [ ] 검증: `xcodebuild … -scheme HanjanWatchTests -destination "id=$WATCH" test` → `TEST SUCCEEDED`, `… -scheme "Hanjan Watch App" … build`
 
 ### Task 3: 폰 세션 · 홈
@@ -308,6 +311,7 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] `pushConfig()` 는 술 목록·한도가 바뀔 때와 앱 실행 때 `ConfigMessage` 를 보낸다
 - [ ] 짠 모드: 진행 중 화면의 술 선택 칩 줄 오른쪽 끝에 `짠` 캡슐. 켜면 워치와 같은 원형 점 + `한 잔`/`짠만` 버튼. 홈 대기 화면에는 두지 않는다
 - [ ] 홈: 대기(한도, `시작`, 이번 달 카드, 최근 기록 3개) / 진행 중(경과 시간 · 시작 시각, `5 / 8잔` + 막대, 술별 잔 수, 술 선택 칩 + 더보기 시트, `[취소][한 잔]`, 종료). 최근 기록·이번 달 카드는 `@Query` 로 읽는다
+  - 진행 중 술별 잔 수는 `Common/KindCounts` 를 워치와 같이 쓴다. 크기 단계는 `LiveSummary` 의 `ViewThatFits` 가 고른다
 - [ ] 검증: `… -scheme Hanjan -destination "id=$IOS" test -only-testing:HanjanTests` → `TEST SUCCEEDED`
 
 ### Task 4: 폰 기록
@@ -335,7 +339,7 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] 테스트 먼저: `KindValidation.validate(name:abv:volumeML:) -> Result<Void, KindValidationError>` — 이름 공백만 → 실패 / abv 0 이하 또는 100 초과 → 실패 / 용량 0 이하 또는 2000 초과 → 실패 / 정상값 통과
 - [ ] 술 목록: 프리셋은 수정만(삭제 불가), 사용자 추가는 삭제 가능. 편집 화면에 "소주 약 N잔" 미리보기
 - [ ] 한도: 1~30, 0.5 단위 스테퍼
-- [ ] 온보딩 4장: ① "평소 주량은 소주 몇 잔인가요?"(기본 8) ② "폰에서도, 워치에서도" — 폰과 워치 미니 화면을 나란히(같은 `5 / 8잔`), "어느 쪽에서 눌러도 같이 올라가요.", "워치가 없어도 폰만으로 쓸 수 있어요." ③ 짠 모드 — 제목 "친구와 속도가 달라도 괜찮아요", 기기와 무관한 카드 3컷(점 1/3 `짠만` → 2/3 `짠만` → 3/3 `한 잔`), 강조 문장 "점이 다 차면 마실 차례입니다." ④ 알림·위치 권한 — 이유 한 줄씩 보이고 버튼을 눌렀을 때만 시스템 권한 창을 띄운다. 건너뛰기 가능
+- [ ] 온보딩 4장: ① "평소 주량은 소주 몇 잔인가요?"(기본 8) ② "폰에서도, 워치에서도" — 폰과 워치 미니 화면을 나란히(같은 `5 / 8잔`), "어느 쪽에서 눌러도 같이 올라가요.", "워치가 없어도 폰만으로 쓸 수 있어요." ③ 짠 모드 — 제목 "친구와 속도가 달라도 괜찮아요", 기기와 무관한 카드 2컷(○ `짠만` → ● `한 잔`), 강조 문장 "점이 차면 마실 차례입니다." ④ 알림·위치 권한 — 이유 한 줄씩 보이고 버튼을 눌렀을 때만 시스템 권한 창을 띄운다. 건너뛰기 가능
 - [ ] 검증: T3 와 같은 테스트 명령
 
 ### Task 6: 컴플리케이션
@@ -398,8 +402,8 @@ func test_toastOnly_excludedFromGramsAndKindCounts() { /* 짠만 2 + 소주 1 �
 - [ ] 워치에서 시작 → 폰이 잠긴 채 잔 수가 따라온다 / 폰 앱을 열면 Live Activity 가 뜬다
 - [ ] 폰을 두고 멀어져 워치로 3잔 → 돌아오면 폰에 3잔이 합쳐진다. 그사이 폰에서 누른 잔도 사라지지 않는다
 - [ ] 양쪽에서 번갈아 취소 — 0 아래로 안 내려가고 양쪽 숫자가 같다
-- [ ] 짠 모드 3번 중 1번으로 9번 누르면 3잔. 중간에 취소하면 차례가 한 칸 돌아간다. 폰과 워치의 점·버튼 글자가 같다
-- [ ] 워치에서 `짠` 캡슐로 짠 모드를 켜면 폰도 따라 바뀌고 점이 1번부터 시작한다. 끄면 양쪽 버튼이 `한 잔` 으로 돌아온다
+- [ ] 짠 모드로 8번 누르면 4잔. 중간에 취소하면 차례가 한 칸 돌아간다. 폰과 워치의 점·버튼 글자가 같다
+- [ ] 워치에서 `짠` 캡슐로 짠 모드를 켜면 폰도 따라 바뀌고 점이 모두 빈 상태에서 시작한다. 끄면 양쪽 버튼이 `한 잔` 으로 돌아온다
 - [ ] 한도 80% · 100% 에서 알림과 햅틱. 초과 시 빨강
 - [ ] 컴플리케이션 숫자가 한 잔마다 바뀐다. 시계 화면에서 눌러 앱으로 들어간다
 - [ ] 잠금화면 `한 잔` 버튼

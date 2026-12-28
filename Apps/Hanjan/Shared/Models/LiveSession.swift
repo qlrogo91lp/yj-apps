@@ -1,6 +1,7 @@
 import Foundation
 
 nonisolated struct ToastSetting: Codable, Equatable, Sendable { let every: Int?; let changedAt: Date }
+/// 짠 모드 동그라미. `filled` 는 이번 주기에서 마시지 않고 짠만 한 횟수이고, 다 차면 다음 누르기가 마실 차례다.
 nonisolated struct ToastProgress: Codable, Equatable, Sendable {
     let filled: Int
     let total: Int
@@ -47,7 +48,7 @@ nonisolated struct LiveSession: Identifiable, Codable, Equatable, Sendable {
 
     var toastProgress: ToastProgress? {
         guard let every = toast.every, every > 0 else { return nil }
-        return ToastProgress(filled: ledger.activeEntries.count(where: { $0.loggedAt > toast.changedAt }) % every + 1, total: every)
+        return ToastProgress(filled: ledger.activeEntries.count(where: { $0.loggedAt > toast.changedAt }) % every, total: every - 1)
     }
 
     func makeEntry(id: UUID, at: Date, kind: DrinkKind, source: DrinkEntry.Source) -> DrinkEntry {

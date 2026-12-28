@@ -14,15 +14,38 @@ import Testing
         #expect(store.session?.ledger.drinkEntries.count == 2)
     }
 
-    @Test func toastEveryThreeDrinksOnce() {
+    @Test func cycleToast_togglesBetweenOffAndTwo() {
+        let store = WatchSessionStore(defaults: defaults())
+        store.start()
+        for expected in [2, nil, 2, nil] {
+            store.cycleToast()
+            #expect(store.session?.toast.every == expected)
+        }
+    }
+
+    @Test func toastEveryTwoDrinksOnce() {
         var time = Date(timeIntervalSince1970: 100)
         let store = WatchSessionStore(defaults: defaults(), now: { time })
-        store.start(); store.cycleToast(); store.cycleToast()
-        for _ in 0 ..< 3 {
+        store.start(); store.cycleToast()
+        for _ in 0 ..< 2 {
             time.addTimeInterval(1); store.tapMain()
         }
         #expect(store.session?.ledger.drinkEntries.count == 1)
-        #expect(store.session?.ledger.activeEntries.count == 3)
+        #expect(store.session?.ledger.activeEntries.count == 2)
+    }
+
+    /// 예전 빌드는 3번 중 1번으로 켠 진행 중 기록을 저장해 뒀을 수 있다.
+    @Test func savedEveryThree_isKeptAndOneTapTurnsItOff() throws {
+        let storage = defaults()
+        var saved = LiveSession(id: UUID(), startedAt: Date(timeIntervalSince1970: 100), limit: 8, currentKindId: DrinkPresets.soju.id)
+        saved.setToast(every: 3, at: saved.startedAt)
+        saved.ledger.add(saved.makeEntry(id: UUID(), at: Date(timeIntervalSince1970: 101), kind: DrinkPresets.soju, source: .watch))
+        try storage.set(JSONEncoder().encode(saved), forKey: "hanjan.watch.session")
+        let store = WatchSessionStore(defaults: storage, now: { Date(timeIntervalSince1970: 102) })
+        #expect(store.session?.toast.every == 3)
+        store.cycleToast()
+        #expect(store.session?.toast.every == nil)
+        #expect(store.session?.ledger.activeEntries == saved.ledger.activeEntries)
     }
 
     @Test func autoEndClearsLocalSession() {
@@ -116,5 +139,36 @@ import Testing
         #expect(saved.count == 20)
         #expect(!saved.contains(ids[0].uuidString))
         #expect(saved.contains(ids[20].uuidString))
+    }
+
+    /// 워치 앱을 다시 켜면 남아 있던 "진행 중 없음" 값을 다시 읽는다. 그 뒤에 시작한 술자리는 지우면 안 된다.
+    @Test func noSessionStateForAnOldSession_keepsTheNewOne() {
+        let storage = defaults()
+        let store = WatchSessionStore(defaults: storage)
+        store.start(); store.tapMain()
+        let current = store.session
+        store.receive(SessionStateMessage(session: nil, endedSessionIds: [UUID()]))
+        #expect(store.session == current)
+        #expect(WatchSessionStore(defaults: storage).session == current)
+    }
+
+    @Test func noSessionStateWithoutIds_keepsTheSession() {
+        let store = WatchSessionStore(defaults: defaults())
+        store.start()
+        let current = store.session
+        store.receive(SessionStateMessage(session: nil))
+        #expect(store.session == current)
+    }
+
+    @Test func noSessionStateForTheCurrentSession_clearsIt() throws {
+        let storage = defaults()
+        let store = WatchSessionStore(defaults: storage)
+        store.start()
+        let current = try #require(store.session)
+        store.receive(SessionStateMessage(session: nil, endedSessionIds: [current.id, UUID()]))
+        #expect(store.session == nil)
+        #expect(WatchSessionStore(defaults: storage).session == nil)
+        store.receive(SessionStateMessage(session: current))
+        #expect(store.session == nil)
     }
 }

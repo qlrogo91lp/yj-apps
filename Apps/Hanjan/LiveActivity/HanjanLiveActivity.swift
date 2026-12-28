@@ -29,7 +29,7 @@ struct HanjanLiveActivity: Widget {
 #Preview("진행", as: .content, using: HanjanActivityAttributes(sessionId: UUID())) {
     HanjanLiveActivity()
 } contentStates: {
-    HanjanActivityAttributes.ContentState(kindName: "소주", equivalent: 5, limit: 8, toastFilled: 1, toastTotal: 3, toastOnly: true)
+    HanjanActivityAttributes.ContentState(kindName: "소주", equivalent: 5, limit: 8, toastFilled: 0, toastTotal: 1, toastOnly: true)
 }
 
 #Preview("초과", as: .content, using: HanjanActivityAttributes(sessionId: UUID())) {

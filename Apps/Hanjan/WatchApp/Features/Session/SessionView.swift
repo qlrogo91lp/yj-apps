@@ -12,14 +12,9 @@ struct SessionView: View {
     var body: some View {
         Group {
             if let session = viewModel.store.session {
-                NavigationStack {
-                    TabView {
-                        CounterPageView(session: session, kinds: viewModel.store.kinds, notice: viewModel.notice,
-                                        onSelect: viewModel.store.selectKind, onToast: viewModel.cycleToast,
-                                        onUndo: viewModel.undo, onDrink: viewModel.tapMain)
-                        SummaryPageView(session: session, now: viewModel.currentTime, onEnd: viewModel.store.end)
-                    }.tabViewStyle(.page)
-                }
+                SessionPagesView(session: session, kinds: viewModel.store.kinds, notice: viewModel.notice, now: viewModel.currentTime,
+                                 onSelect: viewModel.store.selectKind, onToast: viewModel.store.cycleToast,
+                                 onUndo: viewModel.undo, onDrink: viewModel.tapMain, onEnd: viewModel.store.end)
             } else { StartView(onStart: viewModel.store.start) }
         }
         .background(BrandColor.background)

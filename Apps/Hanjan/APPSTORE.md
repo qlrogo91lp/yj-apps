@@ -89,9 +89,9 @@ Keep track of your drinks and your limit on iPhone and Apple Watch. Toast togeth
 
 ■ 함께하는 순간에도 내 페이스로
 
-• 짠 모드를 켜면 두세 번 중 한 번만 마시는 차례로 설정
+• 짠 모드를 켜면 두 번 중 한 번만 마시는 차례로 설정
 • 함께 짠만 한 횟수와 실제 마신 잔을 구분해 기록
-• 점으로 다음 차례를 확인하고 언제든 모드 변경
+• 점으로 다음 차례를 확인하고 언제든 켜고 끄기
 
 
 ■ 기록을 돌아보는 시간
@@ -131,9 +131,9 @@ Log on iPhone or Apple Watch, then look back on your history.
 
 ■ Together, at your own pace
 
-• Turn on Toast Mode to set a drinking turn every two or three toasts
+• Turn on Toast Mode to drink only on every other toast
 • Toast without drinking and keep those moments separate from drinks logged
-• Follow the dots for your next turn and change the mode whenever you like
+• Follow the dot for your next turn and turn the mode on or off whenever you like
 
 
 ■ Make time to look back
@@ -168,7 +168,7 @@ Hanjan is a personal drink log that helps adults stay within a limit they set fo
 
 HOW IT SUPPORTS MODERATION
 - The user sets a personal limit. The app alerts at 80% and 100% of that limit, and the display turns red when it is exceeded.
-- "Toast Mode" (짠 모드) is not a drinking game. In Korean gatherings people toast often. This mode lets the user join every toast but drink on only one of every two or three, so they drink less.
+- "Toast Mode" (짠 모드) is not a drinking game. In Korean gatherings people toast often. This mode lets the user join every toast but drink on only every other one, so they drink less.
 - The next day, the user can note how they felt and look back on past records.
 
 The app does not estimate blood alcohol level, give medical advice, or suggest that anyone is safe to drive.
@@ -177,8 +177,8 @@ HOW TO TEST (iPhone only, no Apple Watch needed)
 1. Go through the 4-page introduction with "다음" (Next) and finish with "시작하기" (Get Started). Pages 2 and 3 can be skipped with "건너뛰기" (Skip). Notifications and location are optional.
 2. On the Home tab, tap "시작" (Start).
 3. Tap "한 잔" (One drink) to log a drink, and "취소" (Undo) to remove it.
-4. Tap the "짠 1" (Toast) button at the top right to switch Toast Mode. On turns when you are not meant to drink, the "한 잔" button changes to "짠만" (toast only).
-5. Tap "종료" (End) at the top left, then "종료" again to confirm. The record appears in the "기록" (Records) tab.
+4. Tap the "짠" (Toast) button at the top right to turn on Toast Mode; the label changes to "짠 2". On turns when you are not meant to drink, the "한 잔" button changes to "짠만" (toast only).
+5. With at least one drink logged, tap "종료" (End) at the top left, then "종료" again to confirm. The record appears in the "기록" (Records) tab. A session with no drinks is not saved.
 
 PRIVACY
 No account or sign-in, no ads, no tracking, no third-party SDKs. Location is used only to save the place of a session in the user's own record. Records are stored on the device and in the user's private iCloud database, which we cannot access.

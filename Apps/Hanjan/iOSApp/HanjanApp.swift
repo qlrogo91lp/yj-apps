@@ -26,9 +26,13 @@ import UserNotifications
         connectivity = ConnectivityService()
         store = PhoneSessionStore(connectivity: connectivity, archive: archive, settings: settings)
         store.onChange = { [weak self] session in self?.sync(session) }
+        store.onRecordEnded = { [container] id in
+            Task { await PlaceNameFiller.shared.fill(sessionId: id, in: container.mainContext) }
+        }
         AddDrinkIntent.handler = { [weak store] in store?.tapMain() }
         store.pushConfig()
         sync(store.session)
+        fillRecentPlaces()
         #if DEBUG
             if let demo = DemoLaunch.state() {
                 settings.hasOnboarded = true
@@ -44,10 +48,15 @@ import UserNotifications
                     store.tapMain()
                     store.selectKind(DrinkPresets.soju.id)
                 }
-                if demo == .toast3 { store.cycleToast(); store.cycleToast() }
+                if demo == .toast { store.cycleToast() }
                 store.pushConfig()
             }
         #endif
+    }
+
+    /// 종료 때 장소 이름을 찾지 못한 최근 기록을 다시 시도한다.
+    func fillRecentPlaces() {
+        Task { await PlaceNameFiller.shared.fillRecent(in: container.mainContext) }
     }
 
     func sync(_ session: LiveSession?) {
@@ -87,9 +96,12 @@ final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotific
     @StateObject private var services = AppServices()
     var body: some Scene {
         WindowGroup {
-            RootView(store: services.store, settings: services.settings, onActive: { services.sync(services.store.session) })
-                .modelContainer(services.container)
-                .preferredColorScheme(.dark)
+            RootView(store: services.store, settings: services.settings, onActive: {
+                services.sync(services.store.session)
+                services.fillRecentPlaces()
+            })
+            .modelContainer(services.container)
+            .preferredColorScheme(.dark)
         }
     }
 }

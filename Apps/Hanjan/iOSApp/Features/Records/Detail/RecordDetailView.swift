@@ -36,7 +36,7 @@ struct RecordDetailView: View {
         .sheet(isPresented: $isEditingReview) {
             ReviewFormView(sessionId: sessionId) { isEditingReview = false }
         }
-        .confirmationDialog("이 기록을 삭제할까요?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+        .alert("이 기록을 삭제할까요?", isPresented: $isConfirmingDelete) {
             Button("삭제", role: .destructive) {
                 if let session = matches.first {
                     try? RecordStore(context: modelContext).delete(session)
@@ -51,13 +51,7 @@ struct RecordDetailView: View {
 
     /// 장소 이름이 비어 있고 좌표가 있으면 역지오코딩으로 찾아 기록에 남긴다. 실패하면 그대로 둔다.
     private func fillPlaceNameIfNeeded() async {
-        guard let session = matches.first, session.placeName?.isEmpty ?? true,
-              let latitude = session.latitude, let longitude = session.longitude else { return }
-        let name = await PlaceNameLookup.name(latitude: latitude, longitude: longitude)
-        // 조회하는 사이 기록이 지워졌을 수 있다. 지워진 기록에 쓰면 앱이 죽으므로 다시 찾아서 있을 때만 남긴다.
-        let store = RecordStore(context: modelContext)
-        guard !Task.isCancelled, let current = store.session(id: sessionId) else { return }
-        try? store.fillPlaceName(current, name: name)
+        await PlaceNameFiller.shared.fill(sessionId: sessionId, in: modelContext)
     }
 
     private func content(_ session: SessionRecord) -> some View {

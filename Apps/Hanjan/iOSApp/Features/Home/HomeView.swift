@@ -9,46 +9,34 @@ struct HomeView: View {
     var onSettings: () -> Void
     @Query(sort: \SessionRecord.startedAt, order: .reverse) private var records: [SessionRecord]
     @State private var confirmEnd = false
+    @StateObject private var notice = ToastNotice()
     var body: some View {
         NavigationStack {
             Group {
                 if let session = store.session {
-                    VStack(spacing: 0) {
-                        Spacer()
-                        TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                            let minutes = max(0, Int(timeline.date.timeIntervalSince(session.startedAt) / 60))
-                            VStack(spacing: 4) {
-                                Text("\(minutes / 60)시간 \(minutes % 60)분")
-                                    .font(.system(size: 22, weight: .bold))
-                                Text("\(ClockFormat.string(session.startedAt)) 시작")
-                                    .font(.system(size: 17)).foregroundStyle(.secondary)
+                    LiveSummary(session: session, notice: notice.message)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .safeAreaInset(edge: .bottom) {
+                            VStack(spacing: 24) {
+                                KindChips(kinds: store.kinds, selected: session.currentKindId, onSelect: store.selectKind)
+                                DrinkButtons(canUndo: session.ledger.last != nil, toastOnly: session.toastProgress.map { !$0.isDrinkTurn } ?? false,
+                                             exceeded: LimitLevel.of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit) == .exceeded,
+                                             onUndo: undo, onDrink: drink)
+                            }
+                            .padding([.horizontal, .top], 16)
+                            .padding(.bottom, 24)
+                        }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("종료") { confirmEnd = true }.foregroundStyle(BrandColor.danger)
+                            }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button(action: store.cycleToast) { ToastButtonLabel(every: session.toast.every) }
+                                    .foregroundStyle(session.toast.every == nil ? .white : BrandColor.amber)
+                                    .accessibilityLabel("짠 모드")
+                                    .accessibilityValue(ToastButtonTitle.spokenValue(every: session.toast.every))
                             }
                         }
-                        SessionRing(session: session).padding(.top, 16)
-                        Text(session.ledger.countsByKind().map { "\($0.name) \($0.count)" }.joined(separator: " · "))
-                            .font(.system(size: 15)).foregroundStyle(.secondary).padding(.top, 16)
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .safeAreaInset(edge: .bottom) {
-                        VStack(spacing: 24) {
-                            KindChips(kinds: store.kinds, selected: session.currentKindId, onSelect: store.selectKind)
-                            DrinkButtons(canUndo: session.ledger.last != nil, toastOnly: session.toastProgress.map { !$0.isDrinkTurn } ?? false,
-                                         exceeded: LimitLevel.of(equivalent: session.ledger.sojuEquivalent(), limit: session.limit) == .exceeded,
-                                         onUndo: store.undo, onDrink: store.tapMain)
-                        }
-                        .padding([.horizontal, .top], 16)
-                        .padding(.bottom, 24)
-                    }
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("종료") { confirmEnd = true }.foregroundStyle(BrandColor.danger)
-                        }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("짠 \(session.toast.every ?? 1)", action: store.cycleToast)
-                                .foregroundStyle(session.toast.every == nil ? .white : BrandColor.amber)
-                        }
-                    }
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
@@ -70,10 +58,41 @@ struct HomeView: View {
                 }
             }
             .background(BrandColor.background)
-            .confirmationDialog("술자리를 종료할까요?", isPresented: $confirmEnd) {
+            .onReceive(store.$session) { notice.sessionChanged($0) }
+            .onChange(of: isEmptySession) { reopenEndConfirm() }
+            // confirmationDialog 는 iOS 26 부터 붙은 뷰를 가리키는 말풍선이 되어 질문과 취소가 숨는다. 가운데 alert 로 둘 다 보인다.
+            .alert(EndConfirmCopy.title(isEmpty: isEmptySession), isPresented: $confirmEnd) {
+                Button("취소", role: .cancel) {}
                 Button("종료", role: .destructive, action: store.end)
+            } message: {
+                if isEmptySession { Text(EndConfirmCopy.emptyMessage) }
             }
         }.preferredColorScheme(.dark)
+    }
+
+    private var isEmptySession: Bool {
+        store.session?.ledger.drinkEntries.isEmpty ?? false
+    }
+
+    /// 열린 alert 의 문구는 바뀌지 않는다. 그 사이 워치에서 잔이 들어오면 닫았다가 맞는 문구로 다시 띄운다.
+    private func reopenEndConfirm() {
+        guard confirmEnd else { return }
+        confirmEnd = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if store.session != nil { confirmEnd = true }
+        }
+    }
+
+    private func drink() {
+        store.tapMain()
+        notice.drank(store.session?.ledger.last)
+    }
+
+    private func undo() {
+        let entry = store.session?.ledger.last
+        store.undo()
+        notice.undid(entry)
     }
 }
 

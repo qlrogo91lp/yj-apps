@@ -16,7 +16,7 @@ struct SessionMap: View {
             initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 600, longitudinalMeters: 600)),
             interactionModes: []
         ) {
-            Marker(placeName ?? "술자리", coordinate: coordinate)
+            Marker(placeName.flatMap { $0.isEmpty ? nil : $0 } ?? "술자리", coordinate: coordinate)
                 .tint(BrandColor.amber)
         }
         .frame(height: 160)

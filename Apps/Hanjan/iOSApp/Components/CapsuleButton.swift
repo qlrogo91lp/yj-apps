@@ -9,6 +9,7 @@ struct CapsuleButton: View {
     var style: Style = .neutral
     var isEnabled = true
     var height: CGFloat?
+    var fontSize: CGFloat = 16
     let action: () -> Void
 
     private var background: Color {
@@ -18,7 +19,7 @@ struct CapsuleButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: fontSize, weight: .semibold))
                 .foregroundStyle(style == .danger ? BrandColor.danger : .white.opacity(0.85))
                 .frame(maxWidth: .infinity)
                 .frame(height: height)

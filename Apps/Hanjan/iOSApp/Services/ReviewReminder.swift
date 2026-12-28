@@ -1,7 +1,12 @@
 import Foundation
 import UserNotifications
 
-struct ReviewReminder {
+protocol ReviewScheduling {
+    func schedule(sessionId: UUID, endedAt: Date)
+    func cancel(sessionId: UUID)
+}
+
+struct ReviewReminder: ReviewScheduling {
     static func fireDate(endedAt: Date, calendar: Calendar = .current) -> Date {
         let earliest = endedAt.addingTimeInterval(6 * 3600)
         let day = calendar.startOfDay(for: earliest)
@@ -18,5 +23,11 @@ struct ReviewReminder {
         let request = UNNotificationRequest(identifier: "review.\(sessionId)", content: content,
                                             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
         UNUserNotificationCenter.current().add(request)
+    }
+
+    func cancel(sessionId: UUID) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["review.\(sessionId)"])
+        center.removeDeliveredNotifications(withIdentifiers: ["review.\(sessionId)"])
     }
 }
