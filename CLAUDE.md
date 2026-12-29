@@ -100,6 +100,19 @@ xcodebuild -workspace YJApps.xcworkspace -scheme "<스킴>" -destination "id=$IO
 make kit-test KIT_DESTINATION="id=$IOS"
 ```
 
+## GitHub 검사와 한잔 테스트
+
+`.github/workflows/ci.yml` 은 PR 과 `main` push 에서 바뀐 앱만 검사한다. **한잔 테스트·빌드는 여기서
+자동으로 돌지 않는다** — `xcode-27` 러너가 제때 배정되지 않아 취소·실패가 잦았다. 린트는 한잔도 그대로 돈다.
+
+- **한잔 코드나 `Packages/YJKit` 을 바꾸는 PR 은 로컬에서 `HanjanTests` 와 `HanjanWatchTests` 를 돌리고
+  결과를 PR 본문에 적는다.** PR 을 여는 사람과 리뷰하는 사람이 돌린다 (명령은 `Apps/Hanjan/CLAUDE.md`)
+- GitHub 에서 돌려야 하면 직접 실행한다. 한잔 두 작업만 돈다
+
+```bash
+gh workflow run ci.yml --ref <브랜치>
+```
+
 ## Packages/YJKit
 
 인프라 계층은 로컬 SPM 패키지다. 두 앱이 `XCLocalSwiftPackageReference "../../Packages/YJKit"` 로

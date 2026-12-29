@@ -30,3 +30,11 @@ WATCH=$(.github/scripts/pick-simulator.sh watchOS '^Apple Watch')
 xcodebuild -workspace YJApps.xcworkspace -scheme HanjanTests -destination "id=$IOS" test
 xcodebuild -workspace YJApps.xcworkspace -scheme HanjanWatchTests -destination "id=$WATCH" test
 ```
+
+**GitHub 검사는 PR·push 에서 한잔 테스트·빌드를 돌리지 않는다** (린트만 돈다). 한잔 코드나
+`Packages/YJKit` 을 바꾸는 PR 은 위 두 테스트를 로컬에서 돌리고 결과를 PR 본문에 적는다.
+GitHub 에서 돌려야 하면 직접 실행한다 — 한잔 iOS·watchOS 두 작업(Live Activity · 컴플리케이션 빌드 포함)만 돈다.
+
+```bash
+gh workflow run ci.yml --ref <브랜치>
+```
