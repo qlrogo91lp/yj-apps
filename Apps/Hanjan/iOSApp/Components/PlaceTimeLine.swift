@@ -5,17 +5,20 @@ import SwiftUI
 struct PlaceTimeLine: View {
     let lead: String?
     let time: String
+    /// 손쉬운 사용의 큰 글자에서는 한 줄에 다 들어가지 않아 시간을 아랫줄로 내린다.
+    var isStacked = false
 
     var body: some View {
-        HStack(spacing: 4) {
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
             if let lead {
                 Text(lead)
                     .lineLimit(1)
             }
             Text(time)
                 .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize()
+                .lineLimit(isStacked ? 2 : 1)
+                .fixedSize(horizontal: !isStacked, vertical: true)
                 .layoutPriority(1)
         }
     }
