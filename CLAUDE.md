@@ -105,13 +105,17 @@ make kit-test KIT_DESTINATION="id=$IOS"
 `.github/workflows/ci.yml` 은 PR 과 `main` push 에서 바뀐 앱만 검사한다. **한잔 테스트·빌드는 여기서
 자동으로 돌지 않는다** — `xcode-27` 러너가 제때 배정되지 않아 취소·실패가 잦았다. 린트는 한잔도 그대로 돈다.
 
-- **한잔 코드나 `Packages/YJKit` 을 바꾸는 PR 은 로컬에서 `HanjanTests` 와 `HanjanWatchTests` 를 돌리고
+- **한잔 코드, `Packages/YJKit`, `YJApps.xcworkspace/`, `.github/scripts/` 를 바꾸는 PR 은 로컬에서 `HanjanTests` 와 `HanjanWatchTests` 를 돌리고
   결과를 PR 본문에 적는다.** PR 을 여는 사람과 리뷰하는 사람이 돌린다 (명령은 `Apps/Hanjan/CLAUDE.md`)
 - GitHub 에서 돌려야 하면 직접 실행한다. 한잔 두 작업만 돈다
 
 ```bash
 gh workflow run ci.yml --ref <브랜치>
 ```
+
+고른 브랜치의 `ci.yml` 에도 `workflow_dispatch` 가 있어야 한다. 이 트리거가 생기기 전에 만든 브랜치는 `main` 을 먼저 합친다.
+
+`macos-26` 러너도 가끔 배정받지 못해 15분 만에 취소된다. 그때는 `gh run rerun <실행 번호> --failed` 로 다시 돌린다.
 
 ## Packages/YJKit
 
