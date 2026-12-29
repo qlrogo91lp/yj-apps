@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 기록 목록 한 줄. "11월 7일 토요일 / 성수동 · 지민, 민수 ··· 5잔 ›"
+/// 기록 목록 한 줄. "11월 7일 토요일 / 성수동 · 지민, 민수 19:30 – 21:00 ··· 5잔 ›"
 struct RecordRow: View {
     let session: SessionRecord
 
@@ -13,15 +13,12 @@ struct RecordRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(RecordFormat.day(session.startedAt))
                     .font(.system(size: 16, weight: .semibold))
-                if let subtitle = RecordFormat.subtitle(
-                    placeName: session.placeName,
-                    companions: (session.companions ?? []).map(\.name)
-                ) {
-                    Text(subtitle)
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                PlaceTimeLine(
+                    lead: RecordFormat.subtitle(placeName: session.placeName, companions: (session.companions ?? []).map(\.name)),
+                    time: RecordFormat.timeRange(session.startedAt, session.endedAt)
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             Text(RecordFormat.glasses(session.sojuEquivalent))
