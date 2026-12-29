@@ -150,6 +150,9 @@ make kit-test KIT_DESTINATION="id=$(.github/scripts/pick-simulator.sh iOS '^iPho
 PR을 열면 **변경된 앱만** 빌드·테스트한다. `Packages/YJKit`이 바뀌면 코어 변경의 파급을 잡기 위해
 전 앱을 돌린다. `docs/`나 `README.md`만 바뀌면 아무 job도 돌지 않는다.
 
+한잔은 예외다. PR·push 에서는 린트만 돌고, 테스트·빌드는 로컬에서 돌리거나
+`gh workflow run ci.yml --ref <브랜치>` 로 직접 실행한다(`xcode-27` 러너). 자세한 규칙은 [CLAUDE.md](CLAUDE.md)를 본다.
+
 러너는 `macos-26`(Xcode 26.6 — 로컬과 동일)이고, 린트 도구는 로컬과 같은 버전으로 고정한다.
 서명은 하지 않는다(`CODE_SIGNING_ALLOWED=NO`).
 

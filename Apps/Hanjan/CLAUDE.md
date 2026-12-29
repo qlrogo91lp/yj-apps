@@ -30,3 +30,6 @@ WATCH=$(.github/scripts/pick-simulator.sh watchOS '^Apple Watch')
 xcodebuild -workspace YJApps.xcworkspace -scheme HanjanTests -destination "id=$IOS" test
 xcodebuild -workspace YJApps.xcworkspace -scheme HanjanWatchTests -destination "id=$WATCH" test
 ```
+
+**GitHub 검사는 PR·push 에서 한잔 테스트·빌드를 돌리지 않는다.** 위 두 테스트를 로컬에서 돌려야 하는 변경과
+GitHub 에서 직접 실행하는 방법은 루트 `CLAUDE.md` 의 "GitHub 검사와 한잔 테스트" 를 본다.
