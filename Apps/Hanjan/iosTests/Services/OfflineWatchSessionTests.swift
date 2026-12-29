@@ -154,19 +154,20 @@ import Testing
         #expect(try saved().map(\.endedAt) == [cups[1].loggedAt])
     }
 
-    /// 시작만 보면 겹치지 않지만, 뒤이어 온 잔을 보면 오늘 술자리와 같은 자리다. 지금처럼 하나로 합친다.
-    @Test func drinksThatReachTodaysSession_mergeIntoIt() throws {
+    /// 1차의 마지막 잔에서 3시간 안에 오늘 술자리를 시작했어도, 1차가 먼저 끝났으면 따로 저장한다.
+    @Test func drinksThatReachTodaysSession_stayInTheirOwnRecord() throws {
         clock.now = Date(timeIntervalSince1970: 1000 + 14000)
         let store = makeStore()
         store.start(); store.tapMain()
+        let today = try #require(store.session)
         store.receive(yesterday)
-        #expect(store.session?.owns(sessionId: yesterday.id) == false)
         store.receiveEntry(entry(9000, source: .watch, sessionId: yesterday.id))
-        #expect(store.session?.id == yesterday.id)
-        #expect(store.session?.ledger.activeEntries.count == 2)
+        #expect(store.session == today)
+        store.receiveEnd(SessionEndMessage(sessionId: yesterday.id, endedAt: Date(timeIntervalSince1970: 9100)))
+        #expect(store.session == today)
         store.end()
-        #expect(try records().map(\.id) == [yesterday.id])
-        #expect(try records().first?.entries?.count == 2)
+        #expect(try Set(records().map(\.id)) == [yesterday.id, today.id])
+        #expect(try records().allSatisfy { $0.entries?.count == 1 })
     }
 
     /// iPhone 에 며칠 전 술자리가 끝나지 않은 채 남아 있을 때 워치에서 새로 시작한 술자리.

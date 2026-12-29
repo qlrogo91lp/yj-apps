@@ -27,6 +27,7 @@ import Foundation
     private let reminder: any ReviewScheduling
     private var pending: PendingEntries
     private var empties: EmptySessions
+    private let recentEnds: RecentEnds
 
     init(connectivity: ConnectivityService, archive: SessionArchive, settings: AppSettings, now: @escaping () -> Date = Date.init,
          defaults: UserDefaults = .standard, reminder: (any ReviewScheduling)? = nil)
@@ -35,9 +36,10 @@ import Foundation
         self.connectivity = connectivity; self.archive = archive; self.settings = settings; self.now = now; self.defaults = defaults
         pending = PendingEntries(defaults: defaults)
         empties = EmptySessions(defaults: defaults)
+        recentEnds = RecentEnds(defaults: defaults, key: "hanjan.phone.recentEnds")
         session = defaults.data(forKey: "phoneLiveSession").flatMap { try? JSONDecoder().decode(LiveSession.self, from: $0) }
-        connectivity.onReceive(SessionStartMessage.self) { [weak self] in self?.receive($0.session) }
-        connectivity.onReceive(SessionStateMessage.self) { [weak self] in if let value = $0.session { self?.receive(value) } }
+        connectivity.onReceive(SessionStartMessage.self) { [weak self] in self?.receive($0) }
+        connectivity.onReceive(SessionStateMessage.self) { [weak self] in self?.receive($0) }
         connectivity.onReceive(EntryAddMessage.self) { [weak self] in self?.receiveEntry($0.entry) }
         connectivity.onReceive(EntryRemoveMessage.self) { [weak self] in self?.receiveRemoval(sessionId: $0.sessionId, entryId: $0.entryId) }
         connectivity.onReceive(SessionEndMessage.self) { [weak self] in self?.receiveEnd($0) }
@@ -51,7 +53,7 @@ import Foundation
         guard session == nil else { return }
         let value = LiveSession(id: UUID(), startedAt: now(), limit: settings.limit, currentKindId: kinds.first?.id ?? DrinkPresets.soju.id)
         session = value
-        connectivity.send(SessionStartMessage(session: value), via: .reliable)
+        connectivity.send(SessionStartMessage(session: value, recentEnds: recentEnds.sessions), via: .reliable)
         changed(previous: .normal)
         location.request { [weak self] latitude, longitude in
             guard let self, var current = session, current.id == value.id else { return }
@@ -107,9 +109,10 @@ import Foundation
     private func finish(at date: Date) {
         guard var current = session else { return }
         current.endedAt = date
-        for id in current.mergedSessionIds.union([current.id]) {
+        for id in current.allIds {
             rememberEnded(id)
         }
+        recentEnds.add(current)
         connectivity.send(SessionEndMessage(sessionId: current.id, endedAt: date), via: .reliable)
         close(current)
         session = nil; connectivity.send(SessionStateMessage.ended(current), via: .context); onChange?(nil)
@@ -164,7 +167,9 @@ import Foundation
     /// 0잔으로 끝낸 술자리에 늦게 온 변경을 반영한다. 마신 잔이 생기면 그때 기록을 만든다.
     private func updateEmpty(id: UUID, mutate: (inout LiveSession) -> Void) -> Bool {
         guard var value = empties.session(owning: id) else { return false }
+        let oldId = value.id
         mutate(&value)
+        if value.id != oldId { empties.remove(oldId) }
         // 저장에 실패해도 잃지 않게 먼저 남겨 두고, 기록으로 옮긴 뒤에 지운다.
         empties.keep(value)
         guard !value.ledger.drinkEntries.isEmpty else { return true }
@@ -173,42 +178,104 @@ import Foundation
         return true
     }
 
+    private func sendState(_ value: LiveSession) {
+        connectivity.send(SessionStateMessage(session: value, recentEnds: recentEnds.sessions), via: .context)
+    }
+
     private func changed(previous: LimitLevel) {
         guard let value = session else { return }
-        connectivity.send(SessionStateMessage(session: value), via: .context)
+        sendState(value)
         save(value)
         if settings.alertsEnabled, let crossed = LimitLevel.crossed(from: previous, to: level(value)) { notifier.notify(crossed) }
         onChange?(value)
     }
 
+    func receive(_ message: SessionStartMessage) {
+        receiveRecentEnds(message.recentEnds); receive(message.session)
+    }
+
+    func receive(_ message: SessionStateMessage) {
+        receiveRecentEnds(message.recentEnds)
+        if let value = message.session { receive(value) }
+    }
+
+    /// 앞 술자리의 종료를 먼저 반영한다. 잔은 빠져 있으므로 처음 보는 술자리는 0잔으로 두었다가 잔이 오면 기록이 된다.
+    private func receiveRecentEnds(_ ended: [LiveSession]?) {
+        for value in ended ?? [] where !value.allIds.allSatisfy(isEnded) {
+            if let current = session, let endedAt = value.endedAt, value.allIds.contains(where: current.owns) { finish(at: endedAt) }
+            receive(value)
+            for id in value.allIds where !isEnded(id) {
+                rememberEnded(id)
+            }
+        }
+    }
+
+    private func isEnded(_ id: UUID) -> Bool {
+        (defaults.stringArray(forKey: endedKey) ?? []).contains(id.uuidString)
+    }
+
     func receive(_ incoming: LiveSession) {
         var incoming = incoming
+        var laterId = pending.laterSessionId(than: incoming.id)
         pending.merge(into: &incoming)
-        if updateEmpty(id: incoming.id, mutate: { $0.ledger.merge(incoming.ledger) }) { return }
-        if let record = try? archive.record(owning: incoming.id), let endedAt = record.endedAt {
-            incoming.endedAt = endedAt
-            store(ended: incoming)
-            return
+        if let id = laterId { laterId = joinClosedSession(id, to: &incoming) }
+        if mergeIntoEnded(incoming) { return }
+        guard let current = session else { receiveWhileIdle(incoming, laterId: laterId); return }
+        if current.isSameSession(as: incoming) || incoming.wasOpen(alongside: current) {
+            join(incoming, to: current)
+        } else if incoming.endedAt != nil {
+            rememberEnded(incoming.id); close(incoming)
+        } else if !isEnded(incoming.id) {
+            // 다른 술자리이거나, 먼저 끝났는데 종료가 아직 안 온 술자리다. 진행 중인 술자리는 그대로 두고, 종료가 오면 따로 저장한다.
+            let isEarlier = incoming.startedAt < current.startedAt
+            pending.hold(incoming, at: now(), laterSessionId: laterId ?? (isEarlier ? current.id : nil))
+            // 워치에서 아직 진행 중이라면, 워치가 이 상태를 받고 합친 결과를 알려 온다.
+            if isEarlier, laterId == nil { sendState(current) }
         }
+    }
+
+    private func receiveWhileIdle(_ incoming: LiveSession, laterId: UUID?) {
         if incoming.endedAt != nil {
-            rememberEnded(incoming.id)
-            if !(session?.owns(sessionId: incoming.id) ?? false) { close(incoming) }
-            return
+            rememberEnded(incoming.id); close(incoming)
+        } else if laterId != nil {
+            pending.hold(incoming, at: now(), laterSessionId: laterId)
+        } else if !isEnded(incoming.id) {
+            session = incoming; changed(previous: .normal)
         }
-        guard !(defaults.stringArray(forKey: endedKey) ?? []).contains(incoming.id.uuidString) else { return }
-        if let current = session, !current.owns(sessionId: incoming.id), !incoming.owns(sessionId: current.id), !current.overlaps(incoming) {
-            // 다른 술자리다. 진행 중인 술자리는 그대로 두고, 종료가 오면 따로 저장한다.
-            pending.hold(incoming, at: now())
-            return
+    }
+
+    private func join(_ incoming: LiveSession, to current: LiveSession) {
+        guard incoming.endedAt != nil || !isEnded(incoming.id) else { return }
+        let merged = current.joining(incoming)
+        guard merged != current else { return }
+        session = merged
+        if let ended = merged.endedAt { finish(at: ended) } else { changed(previous: level(current)) }
+    }
+
+    /// `incoming` 이 기다리는 동안 나중 술자리가 끝났고 그 술자리와 시간이 겹쳤다는 것이 이제 드러났으면 같은 술자리로 묶고, 워치에도 끝났다고 알린다.
+    /// 그 뒤로도 이어지고 있으면 묶지 않는다. 계속 기다려야 하면 나중 술자리의 id 를 돌려준다.
+    private func joinClosedSession(_ laterId: UUID, to incoming: inout LiveSession) -> UUID? {
+        let record = (try? archive.record(owning: laterId)).flatMap { $0.endedAt == nil ? nil : $0 }
+        let empty = empties.session(owning: laterId)
+        guard let startedAt = record?.startedAt ?? empty?.startedAt, let endedAt = record?.endedAt ?? empty?.endedAt,
+              incoming.lastOpenAt >= startedAt else { return laterId }
+        guard incoming.endedAt != nil || incoming.lastOpenAt <= endedAt else { return nil }
+        incoming.mergedSessionIds.insert(laterId)
+        rememberEnded(incoming.id)
+        if incoming.endedAt == nil { connectivity.send(SessionEndMessage(sessionId: incoming.id, endedAt: endedAt), via: .reliable) }
+        return nil
+    }
+
+    /// 이미 끝난 술자리면 거기에 합친다. 워치가 그 술자리를 자기 술자리에 합쳐서 보낸 경우도 같다.
+    private func mergeIntoEnded(_ incoming: LiveSession) -> Bool {
+        if let id = incoming.allIds.first(where: { empties.session(owning: $0) != nil }) {
+            return updateEmpty(id: id) { $0 = $0.joining(incoming) }
         }
-        let old = session
-        let before = old.map(level) ?? .normal
-        if let current = session {
-            session = current.owns(sessionId: incoming.id) || incoming.owns(sessionId: current.id)
-                ? current.merging(incoming) : current.absorbing(incoming)
-        } else { session = incoming }
-        if session == old { return }
-        if let ended = session?.endedAt { finish(at: ended) } else { changed(previous: before) }
+        guard let endedAt = incoming.allIds.lazy.compactMap({ [archive] in try? archive.record(owning: $0)?.endedAt }).first else { return false }
+        var ended = incoming
+        ended.endedAt = endedAt
+        store(ended: ended)
+        return true
     }
 
     func receiveEntry(_ entry: DrinkEntry) {
@@ -233,7 +300,7 @@ import Foundation
 
     /// 기다리던 술자리에 변경을 더하고 다시 판단한다. 늦게 온 잔으로 진행 중인 술자리와 겹치는 것이 드러나면 합쳐진다.
     private func updateHeld(id: UUID, mutate: (inout LiveSession) -> Void) -> Bool {
-        guard var value = pending.takeSession(owning: id) else { return false }
+        guard var value = pending.session(owning: id) else { return false }
         mutate(&value)
         receive(value)
         return true

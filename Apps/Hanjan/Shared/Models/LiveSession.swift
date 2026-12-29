@@ -73,9 +73,25 @@ nonisolated struct LiveSession: Identifiable, Codable, Equatable, Sendable {
         ledger.last?.loggedAt ?? startedAt
     }
 
-    func overlaps(_ other: LiveSession) -> Bool {
-        lastActivityAt.addingTimeInterval(Self.autoEndInterval) >= other.startedAt &&
-            other.lastActivityAt.addingTimeInterval(Self.autoEndInterval) >= startedAt
+    var allIds: Set<UUID> {
+        mergedSessionIds.union([id])
+    }
+
+    /// 열려 있었던 것이 확인된 마지막 시각.
+    var lastOpenAt: Date {
+        max(lastActivityAt, endedAt ?? lastActivityAt)
+    }
+
+    /// 둘 중 하나가 다른 하나를 이미 합쳤으면 true.
+    func isSameSession(as other: LiveSession) -> Bool {
+        owns(sessionId: other.id) || other.owns(sessionId: id)
+    }
+
+    /// 이 술자리가, 진행 중인 `current` 가 시작한 뒤에도 열려 있었던 것이 확인되면 true. 같은 술자리를 두 기기에서 각각 시작한 경우다.
+    /// 시작 · 잔 · 종료 시각 중 하나라도 `current` 의 시작 이후여야 한다. 먼저 시작한 술자리는 이미 끝났는데 종료가 아직 안 왔을 수 있다.
+    func wasOpen(alongside current: LiveSession) -> Bool {
+        lastOpenAt >= current.startedAt &&
+            current.lastActivityAt.addingTimeInterval(Self.autoEndInterval) >= startedAt
     }
 
     func shouldAutoEnd(now: Date) -> Bool {
@@ -95,5 +111,10 @@ nonisolated struct LiveSession: Identifiable, Codable, Equatable, Sendable {
         let earlier = startedAt <= other.startedAt ? self : other
         let later = startedAt <= other.startedAt ? other : self
         return earlier.merging(later)
+    }
+
+    /// 상대 기기가 보낸 같은 술자리를 합친다. 두 기기가 같은 id 와 시작 시각을 쓰도록, 처음 합칠 때는 먼저 시작한 쪽을 남긴다.
+    func joining(_ incoming: LiveSession) -> LiveSession {
+        owns(sessionId: incoming.id) ? merging(incoming) : absorbing(incoming)
     }
 }
