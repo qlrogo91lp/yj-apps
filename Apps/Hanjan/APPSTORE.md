@@ -52,13 +52,13 @@ alcohol,tracker,limit,soju,beer,wine,glass,watch,calendar,log,habits,history,mod
 ### ko
 
 ```
-내가 정한 한도까지만. 마신 잔과 나의 한도를 폰과 워치에서 확인하고, 짠 모드로 두 번 중 한 번은 쉬어가세요. 다음 날 컨디션과 지난 기록도 차분히 돌아볼 수 있어요.
+내가 정한 한도까지만. 마신 잔과 나의 한도를 폰과 워치에서 확인하고, 짠 모드로 두 번 중 한 번은 쉬어가세요. 어제는 어땠는지, 지난 기록도 차분히 돌아볼 수 있어요.
 ```
 
 ### en-US
 
 ```
-Stay within your own limit. Check your drinks on iPhone and Apple Watch, sit out every other round with Toast Mode, and look back on how you felt the next day.
+Stay within your own limit. Check your drinks on iPhone and Apple Watch, sit out every other round with Toast Mode, and look back on how each night went.
 ```
 
 ## 설명 (4000자)
@@ -201,7 +201,7 @@ The app's interface is in Korean.
 | 2 | 홈 — iPhone과 Apple Watch | 폰에서도, 워치에서도 | On your phone or wrist |
 | 3 | 홈 — 짠 모드 | 두 번 중 한 번은 쉬어가요 | Sit out every other round |
 | 4 | 기록 — 캘린더와 이번 달 요약 | 지난 기록을 차분히 돌아봐요 | Look back on your history |
-| 5 | 기록 상세 — 다음 날 회고 | 다음 날 컨디션까지 돌아봐요 | See how you felt the next day |
+| 5 | 기록 상세 — 다음 날 회고 | 어제는 어땠는지 돌아봐요 | Look back on last night |
 
 ### Apple Watch
 
