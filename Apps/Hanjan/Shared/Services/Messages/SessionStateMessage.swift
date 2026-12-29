@@ -6,8 +6,10 @@ nonisolated struct SessionStateMessage: ConnectivityMessage, Codable, Equatable,
     let session: LiveSession?
     /// `session` 이 없을 때 어느 술자리가 끝났는지(합쳐진 id 포함). 예전 빌드가 보낸 값에는 없다.
     let endedSessionIds: Set<UUID>?
-    init(session: LiveSession?, endedSessionIds: Set<UUID>? = nil) {
-        self.session = session; self.endedSessionIds = endedSessionIds
+    /// `SessionStartMessage.recentEnds` 와 같다.
+    let recentEnds: [LiveSession]?
+    init(session: LiveSession?, endedSessionIds: Set<UUID>? = nil, recentEnds: [LiveSession]? = nil) {
+        self.session = session; self.endedSessionIds = endedSessionIds; self.recentEnds = recentEnds
     }
 
     static func ended(_ value: LiveSession) -> Self {

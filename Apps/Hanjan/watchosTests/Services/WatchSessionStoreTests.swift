@@ -120,12 +120,14 @@ import Testing
         #expect(store.session == fresh)
     }
 
-    @Test func overlapWindowIsSymmetricAtThreeHourBoundary() {
+    @Test func laterSessionMergesOnlyWithinThreeHoursOfTheLastDrink() {
         let first = LiveSession(id: UUID(), startedAt: Date(timeIntervalSince1970: 100), limit: 8, currentKindId: DrinkPresets.soju.id)
         let boundary = LiveSession(id: UUID(), startedAt: Date(timeIntervalSince1970: 10900), limit: 8, currentKindId: DrinkPresets.soju.id)
         let later = LiveSession(id: UUID(), startedAt: Date(timeIntervalSince1970: 10901), limit: 8, currentKindId: DrinkPresets.soju.id)
-        #expect(first.overlaps(boundary)); #expect(boundary.overlaps(first))
-        #expect(!first.overlaps(later)); #expect(!later.overlaps(first))
+        #expect(boundary.wasOpen(alongside: first))
+        #expect(!later.wasOpen(alongside: first))
+        // 먼저 시작한 술자리는 상대가 시작한 뒤에도 열려 있었다는 증거가 있어야 한다.
+        #expect(!first.wasOpen(alongside: boundary))
     }
 
     @Test func remembersOnlyTwentyEndedIds() throws {
