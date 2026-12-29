@@ -44,6 +44,11 @@ enum RecordFormat {
         return "\(ClockFormat.string(start)) – \(ClockFormat.string(end))"
     }
 
+    /// 캘린더의 날짜 요약 카드에 붙는 시간. 같은 날 기록이 둘 이상일 때만 있다.
+    static func dayCardTime(_ start: Date, _ end: Date?, sessionsThatDay: Int) -> String? {
+        sessionsThatDay >= 2 ? timeRange(start, end) : nil
+    }
+
     /// "5잔" — 소주 환산, 0.5 단위.
     static func glasses(_ equivalent: Double) -> String {
         "\(SojuFormat.string(equivalent))잔"

@@ -51,7 +51,10 @@ struct RecordCalendarView: View {
                     } else {
                         ForEach(daySessions) { session in
                             NavigationLink(value: session.id) {
-                                DaySummaryCard(session: session)
+                                DaySummaryCard(
+                                    session: session,
+                                    time: RecordFormat.dayCardTime(session.startedAt, session.endedAt, sessionsThatDay: daySessions.count)
+                                )
                             }
                             .buttonStyle(.plain)
                         }
