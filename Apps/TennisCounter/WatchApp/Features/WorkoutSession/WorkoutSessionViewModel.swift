@@ -371,7 +371,8 @@ class WorkoutSessionViewModel: ObservableObject {
                 guard isDriver, msg.sessionId.uuidString < activeSessionId.uuidString else { return }
             }
         }
-        startWorkout()
+        // 다시 연결되면 폰이 같은 경기의 시작을 또 보낸다. 그때는 실패한 운동을 다시 시도하지 않는다.
+        if msg.matchId == nil || msg.matchId != _currentSession?.id { startWorkout() }
         startMatch(options: msg.options, sessionId: msg.sessionId, matchId: msg.matchId, isRemote: true)
     }
 

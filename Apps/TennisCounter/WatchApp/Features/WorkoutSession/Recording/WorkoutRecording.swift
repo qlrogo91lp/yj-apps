@@ -121,10 +121,11 @@ final class WorkoutRecording: ObservableObject {
     // MARK: - 시작
 
     /// 운동을 시작한다. 이미 시작했으면 그대로 두고, 시작에 실패해 있었으면 다시 시도한다 — 폰에서 새 경기를 시작할 때마다 불린다.
+    /// 실패 안내를 닫았으면("점수만 세기") 저절로 다시 시도하지 않는다. 그사이 다른 앱으로 재고 있는 운동을 끊을 수 있다.
     func start(onStarted: @escaping () -> Void = {}) {
         guard endRequestedAt == nil else { return }
         guard startedAt == nil else {
-            if state == .startFailed { restart() }
+            if state == .startFailed, notice == .startFailed { restart() }
             return
         }
         startedAt = Date()

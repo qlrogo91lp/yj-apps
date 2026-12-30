@@ -1151,6 +1151,37 @@ struct WorkoutSessionViewModelTests {
         #expect(fake.startCount == 2)
     }
 
+    /// 다시 연결되면 폰이 같은 경기의 시작을 또 보낸다. 손목을 들 때마다 다시 시도하고 안내로 점수를 가리면 안 된다.
+    @Test @MainActor func reconnectingDoesNotRetryFailedWorkout() async throws {
+        let fake = FakeRecordingAccess(outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        let start = SessionStartMessage(sessionId: UUID(), matchId: UUID(), options: oneSet)
+        vm.applyIncomingSessionStartForTest(start)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(vm.recordingState == .startFailed)
+
+        vm.applyIncomingSessionStartForTest(start)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fake.startCount == 1)
+    }
+
+    /// "점수만 세기"를 고른 뒤에는 폰에서 새 경기를 시작해도 저절로 다시 시도하지 않는다.
+    @Test @MainActor func newMatchDoesNotRetryAfterChoosingScoreOnly() async throws {
+        let fake = FakeRecordingAccess(outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        let sid = UUID()
+        vm.applyIncomingSessionStartForTest(SessionStartMessage(sessionId: sid, matchId: UUID(), options: oneSet))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(vm.recordingNotice == .startFailed)
+        vm.recording.dismissNotice()
+
+        vm.applyIncomingSessionStartForTest(SessionStartMessage(sessionId: sid, matchId: UUID(), options: oneSet))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fake.startCount == 1)
+        #expect(vm.recordingNotice == nil)
+        #expect(vm.recordingState == .startFailed)
+    }
+
     /// 경기 중에 권한을 켜고 돌아와도 점수와 경기 시간은 이어진다.
     @Test @MainActor func turningOnMidMatchKeepsScoreAndMatchTime() async throws {
         let fake = FakeRecordingAccess(isAuthorized: false, outcome: .fails)
