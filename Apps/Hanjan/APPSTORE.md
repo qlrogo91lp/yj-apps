@@ -38,13 +38,13 @@ Stay within your own limit
 ### ko
 
 ```
-음주기록,주량,한도,잔수,소주,맥주,소맥,와인,막걸리,하이볼,술자리,술,절주,음주량,알코올,회식,모임,약속,애플워치,캘린더,통계,습관
+금주,한도,잔수,소주,맥주,소맥,와인,막걸리,하이볼,술자리,술,절주,음주량,알코올,회식,모임,약속,애플워치,캘린더,통계,습관,숙취,건배,다이어리
 ```
 
 ### en-US
 
 ```
-alcohol,tracker,limit,soju,beer,wine,glass,watch,calendar,log,habits,history,moderation,counter
+alcohol,soju,beer,wine,glass,watch,calendar,log,habits,history,moderation,counter,diary,intake,pace
 ```
 
 ## 프로모션 텍스트 (170자)
