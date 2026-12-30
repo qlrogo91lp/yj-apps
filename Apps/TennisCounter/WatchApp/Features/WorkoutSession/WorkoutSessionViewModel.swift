@@ -203,7 +203,7 @@ class WorkoutSessionViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                if recording.startedAt != nil, !recording.isMeasured { broadcastMetrics() }
+                if recording.startedAt != nil, !recording.isMeasuring { broadcastMetrics() }
                 guard isDriver, case .playing = phase else { return }
                 connectivity.sendScoreState(scoreVM.makeScoreState())
             }
@@ -238,6 +238,7 @@ class WorkoutSessionViewModel: ObservableObject {
             elapsedAtStart: Int(recording.elapsedSeconds())
         )
         _currentSession = session
+        recording.matchStarted()
 
         if !isRemote {
             connectivity.receivedScoreState = nil
@@ -266,7 +267,8 @@ class WorkoutSessionViewModel: ObservableObject {
         session.result = result
         session.completedSets = completedSets
         // 재지 못했으면 비워 둔다. 0 을 넣으면 폰 기록에서 "0을 썼다"로 보인다.
-        let isMeasured = recording.isMeasured
+        // 기록이 멈췄다고 알린 뒤에도 값이 계속 들어올 수 있다. 1kcal 이상 늘었으면 잰 경기다.
+        let isMeasured = recording.hasMeasuredMatch || recording.activeCalories - session.kcalAtStart >= 1
         session.kcalAtEnd = isMeasured ? recording.activeCalories : nil
         session.totalKcalAtEnd = isMeasured ? recording.totalCalories : nil
         session.elapsedAtEnd = Int(recording.elapsedSeconds())
@@ -358,12 +360,6 @@ class WorkoutSessionViewModel: ObservableObject {
         }
     }
 
-    func broadcastMetrics() {
-        let metrics = Self.snapshot(of: recording, heartRate: healthKit.currentHeartRate)
-        lastMetrics = metrics
-        connectivity.sendMetrics(metrics, isPaused: recording.isPaused, isMeasured: recording.isMeasured)
-    }
-
     private func handleIncomingSessionStart(_ msg: SessionStartMessage) {
         if case .playing = phase {
             // 이미 같은 워크아웃(activeSessionId)의 상대라면 새 경기 시작으로 그냥 수용한다 —
@@ -416,6 +412,18 @@ private extension WorkoutSessionViewModel {
 }
 
 extension WorkoutSessionViewModel {
+    func broadcastMetrics() {
+        let message = makeMetricsMessage()
+        lastMetrics = message.metrics
+        connectivity.sendMetrics(message)
+    }
+
+    /// 폰에 보낼 지금 값. 재지 못한 0 과 정말 0 을 폰이 가릴 수 있게 잰 적이 있는지, 지금 재는지를 함께 싣는다.
+    func makeMetricsMessage() -> WorkoutMetricsMessage {
+        WorkoutMetricsMessage(metrics: Self.snapshot(of: recording, heartRate: healthKit.currentHeartRate), isPaused: recording.isPaused,
+                              isMeasured: recording.isMeasured, isMeasuring: recording.isMeasuring)
+    }
+
     /// 폰이 입력 담당인 경기를 끝낸다. 종료 통지를 되돌려 보내거나 기록을 자동 저장하지 않는다.
     @discardableResult
     func handleIncomingMatchEnd(_ message: MatchEndMessage) -> Bool {

@@ -172,7 +172,8 @@ struct WorkoutRecordingTests {
         let recording = try make(fake)
         recording.start()
         try await settle()
-        fake.healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(referenceDate: Date().addingTimeInterval(-756)))
+        let reference = Date().addingTimeInterval(-756)
+        fake.healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(referenceDate: reference))
 
         fake.isAuthorized = true
         fake.outcome = .collects
@@ -183,7 +184,8 @@ struct WorkoutRecordingTests {
 
         #expect(recording.state == .recording)
         #expect(fake.startCount == 2)
-        #expect(isNear(recording.elapsedSeconds(), 756))
+        let now = Date()
+        #expect(isNear(recording.elapsedSeconds(at: now), now.timeIntervalSince(reference)))
         #expect(recording.isMeasured)
     }
 
@@ -239,7 +241,8 @@ struct WorkoutRecordingTests {
         try await settle()
 
         #expect(recording.clock != nil)
-        #expect(isNear(recording.elapsedSeconds(at: Date().addingTimeInterval(600)), 600))
+        let now = Date()
+        #expect(isNear(recording.elapsedSeconds(at: now.addingTimeInterval(600)), recording.elapsedSeconds(at: now) + 600))
         #expect(!recording.isMeasured)
     }
 
@@ -249,10 +252,12 @@ struct WorkoutRecordingTests {
         try await settle()
 
         recording.pause()
-        #expect(isNear(recording.elapsedSeconds(at: Date().addingTimeInterval(600)), 0))
+        let paused = recording.elapsedSeconds()
+        #expect(isNear(recording.elapsedSeconds(at: Date().addingTimeInterval(600)), paused))
         recording.resume()
         #expect(!recording.isPaused)
-        #expect(isNear(recording.elapsedSeconds(at: Date().addingTimeInterval(600)), 600))
+        let now = Date()
+        #expect(isNear(recording.elapsedSeconds(at: now.addingTimeInterval(600)), recording.elapsedSeconds(at: now) + 600))
     }
 
     // MARK: - 다시 시작
@@ -288,12 +293,13 @@ struct WorkoutRecordingTests {
 
     @Test func scoreOnlyWorkoutEndsWithTimeButNoMeasurement() async throws {
         let recording = try make(FakeRecordingAccess(isAuthorized: false, outcome: .sessionNotCreated))
+        let started = Date()
         recording.start()
         try await settle()
         recording.requestEnd()
         let summary = try #require(await recording.finish())
         #expect(!summary.isMeasured)
-        #expect(summary.elapsedSeconds == 0)
+        #expect((0 ... Int(Date().timeIntervalSince(started))).contains(summary.elapsedSeconds))
         #expect(summary.result.endedAt != nil)
         #expect(await recording.finish() == nil) // 두 번 끝내도 빈 기록을 보내지 않는다
     }

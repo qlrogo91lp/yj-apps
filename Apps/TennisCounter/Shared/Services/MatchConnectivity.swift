@@ -123,8 +123,8 @@ final class MatchConnectivity: ObservableObject {
         service.send(msg, via: .reliable)
     }
 
-    func sendMetrics(_ metrics: WorkoutMetrics, isPaused: Bool, isMeasured: Bool = true) {
-        service.send(WorkoutMetricsMessage(metrics: metrics, isPaused: isPaused, isMeasured: isMeasured), via: .realtimeOnly)
+    func sendMetrics(_ msg: WorkoutMetricsMessage) {
+        service.send(msg, via: .realtimeOnly)
     }
 
     /// - Parameter totalElapsedSeconds: 정지 제외 표시 기준(`WorkoutElapsedDisplay`) 총시간. 있으면

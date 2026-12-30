@@ -64,6 +64,8 @@ final class WorkoutRecording: ObservableObject {
     private var earlierBasalCalories = 0.0
     private var earlierHealthKitUUIDs: [UUID] = []
     private var hasMeasured = false
+    /// 지금 경기가 시작된 뒤 한 번이라도 쟀는지. 앞 경기를 쟀더라도 기록이 멈춘 뒤에 시작한 경기는 점수만 센 경기다.
+    private(set) var hasMeasuredMatch = false
 
     init(healthKit: WorkoutSessionService, access: WorkoutRecordingAccess? = nil, noticeStore: RecordingOffNoticeStore = .init()) {
         self.healthKit = healthKit
@@ -98,6 +100,11 @@ final class WorkoutRecording: ObservableObject {
         hasMeasured || healthKit.collectionState == .collecting
     }
 
+    /// 지금 재고 있는지. `isMeasured` 와 달리 도중에 멈추거나 권한이 꺼지면 false 로 돌아간다.
+    var isMeasuring: Bool {
+        restartTask == nil && isAuthorized == true && healthKit.collectionState == .collecting
+    }
+
     var activeCalories: Double {
         earlierActiveCalories + healthKit.currentCalories
     }
@@ -113,8 +120,13 @@ final class WorkoutRecording: ObservableObject {
 
     // MARK: - 시작
 
+    /// 운동을 시작한다. 이미 시작했으면 그대로 두고, 시작에 실패해 있었으면 다시 시도한다 — 폰에서 새 경기를 시작할 때마다 불린다.
     func start(onStarted: @escaping () -> Void = {}) {
-        guard startedAt == nil, endRequestedAt == nil else { return }
+        guard endRequestedAt == nil else { return }
+        guard startedAt == nil else {
+            if state == .startFailed { restart() }
+            return
+        }
         startedAt = Date()
         Task {
             await access.requestAuthorization()
@@ -125,6 +137,11 @@ final class WorkoutRecording: ObservableObject {
             startSession()
             onStarted()
         }
+    }
+
+    /// 새 경기가 시작됐다. 잰 적이 있는지를 경기마다 따로 보려고 비운다.
+    func matchStarted() {
+        hasMeasuredMatch = isMeasuring
     }
 
     /// 앱이 앞으로 나왔다. 워치 설정에서 권한을 켜고 돌아왔으면 그때부터 기록한다.
@@ -274,6 +291,7 @@ final class WorkoutRecording: ObservableObject {
 
     private func noteMeasurement() {
         if [.collecting, .interrupted].contains(healthKit.collectionState) { hasMeasured = true }
+        if isMeasuring { hasMeasuredMatch = true }
     }
 
     private func refresh() {
