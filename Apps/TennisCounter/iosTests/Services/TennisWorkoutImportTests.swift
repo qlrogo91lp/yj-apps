@@ -133,4 +133,17 @@ struct TennisWorkoutImportTests {
         try fixture.matches.restore(id: deletedID, from: UUID(), metrics: segment)
         #expect(try fixture.newContext().fetch(FetchDescriptor<MatchHealthRecord>()).isEmpty)
     }
+
+    /// 도중에 멈췄다 다시 시작하면 건강 앱에 운동이 둘 생긴다. 세션 레코드 하나가 둘을 합친 값이라
+    /// 앞 구간이 따로 보이면 시간과 칼로리가 두 번 세진다. 동기화가 먼저 온 경우도 같다.
+    @Test(arguments: [true, false]) func earlierPartOfRestartedWorkoutIsNotShownSeparately(importedFirst: Bool) throws {
+        let fixture = try TestPersistence.make()
+        let part = workout()
+        if importedFirst { try fixture.sessions.importWorkouts([part], matches: []) }
+
+        try fixture.sessions.hideWorkouts([part.uuid])
+        try fixture.sessions.importWorkouts([part], matches: [])
+
+        #expect(try fixture.sessions.fetchAll().isEmpty)
+    }
 }

@@ -576,6 +576,21 @@ struct WorkoutSessionViewModelTests {
         #expect(match.totalCaloriesBurned == 60)
     }
 
+    /// 워치가 재지 못했다고 알린 경기는 칼로리가 0 이 아니라 비어 있어야 기록에 "–"로 보인다.
+    @Test(arguments: [(true, 0.0 as Double?), (false, nil)])
+    @MainActor func phoneDriverSavesCaloriesOnlyWhenWatchMeasured(isMeasured: Bool, expected: Double?) throws {
+        let vm = WorkoutSessionViewModel()
+        vm.startMatch(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false))
+        vm.applyIncomingMetricsForTest(WorkoutMetricsMessage(metrics: WorkoutMetrics(elapsedSeconds: 60), isMeasured: isMeasured))
+
+        vm.finishMatch(result: .win, completedSets: [(my: 6, your: 3)])
+
+        let match = try vm.buildMatchForTest(#require(vm.currentSessionForTest))
+        #expect(match.caloriesBurned == expected)
+        #expect(match.totalCaloriesBurned == expected)
+        #expect(match.workoutCaloriesBurned == expected)
+    }
+
     /// 경기 시작 시점의 누적값이 기준선으로 잡혀야 한다.
     @Test @MainActor func startMatchCapturesCalorieBaseline() throws {
         let vm = WorkoutSessionViewModel()

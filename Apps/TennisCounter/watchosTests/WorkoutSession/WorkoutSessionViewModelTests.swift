@@ -776,6 +776,7 @@ struct WorkoutSessionViewModelTests {
 
     @Test @MainActor func matchEndMessageCarriesMatchIntervalAndCumulativeMetrics() {
         let vm = WorkoutSessionViewModel()
+        vm.healthKit.setCollectionStateForTesting(.collecting)
         vm.healthKit.setLiveMetricsForTesting(calories: 350, basalCalories: 70, elapsedSeconds: 600)
         vm.startMatch(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false))
 
@@ -978,21 +979,91 @@ struct WorkoutSessionViewModelTests {
         #expect(vm.currentSession()?.elapsedAtEnd == 500)
     }
 
-    @Test @MainActor func totalElapsedSeconds_readsFrozenDisplay_ignoresTick() {
-        let healthKit = WorkoutSessionService(configuration: .tennis)
-        healthKit.setLiveMetricsForTesting(elapsedSeconds: 7)
-        healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(
-            referenceDate: Date(timeIntervalSince1970: 0),
-            pausedAt: Date(timeIntervalSince1970: 1800)
-        ))
+    // MARK: - 운동 기록이 꺼진 경기
 
-        #expect(WorkoutSessionViewModel.totalElapsedSeconds(from: healthKit) == 1800)
+    @MainActor private func makeRecordingVM(_ fake: FakeRecordingAccess) throws -> WorkoutSessionViewModel {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        return WorkoutSessionViewModel(
+            healthKit: fake.healthKit,
+            recording: WorkoutRecording(healthKit: fake.healthKit, access: fake.access,
+                                        noticeStore: RecordingOffNoticeStore(defaults: defaults))
+        )
     }
 
-    @Test @MainActor func totalElapsedSeconds_nilWhenNoDisplay_fallsBackToResultDuration() {
-        let healthKit = WorkoutSessionService(configuration: .tennis)
+    /// 폰에서 시작한 경기는 워치 첫 화면을 건너뛴다. 권한 창이 끝나기 전에 경기가 먼저 시작돼도 안내가 나와야 한다.
+    @Test(arguments: [true, false])
+    @MainActor func recordingOffIsAnnouncedAndScoreStillCounts(isRemote: Bool) async throws {
+        let vm = try makeRecordingVM(FakeRecordingAccess(isAuthorized: false, outcome: .fails))
+        vm.startWorkout()
+        vm.startMatch(options: oneSet, sessionId: UUID(), isRemote: isRemote)
+        try await Task.sleep(for: .milliseconds(80))
 
-        #expect(WorkoutSessionViewModel.totalElapsedSeconds(from: healthKit) == nil)
+        #expect(vm.recordingState == .permissionOff)
+        #expect(vm.recordingNotice == .permissionOff)
+        guard case .playing = vm.phase else {
+            Issue.record("권한이 없어도 경기는 진행되어야 함")
+            return
+        }
+    }
+
+    @Test @MainActor func scoreOnlyMatchHasTimeAndNoCalories() async throws {
+        let fake = FakeRecordingAccess(isAuthorized: false, outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        fake.healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(referenceDate: Date().addingTimeInterval(-600.5)))
+
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+
+        let session = try #require(vm.currentSession())
+        #expect(session.elapsedAtEnd == 600)
+        #expect(session.kcalAtEnd == nil)
+        #expect(session.totalKcalAtEnd == nil)
+        #expect(MatchEndMessage(session: session).calories == nil)
+    }
+
+    @Test @MainActor func recordedMatchWithZeroCaloriesKeepsZero() async throws {
+        let vm = try makeRecordingVM(FakeRecordingAccess())
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == 0)
+    }
+
+    /// 경기 중에 권한을 켜고 돌아와도 점수와 경기 시간은 이어진다.
+    @Test @MainActor func turningOnMidMatchKeepsScoreAndMatchTime() async throws {
+        let fake = FakeRecordingAccess(isAuthorized: false, outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        vm.scoreVM.addPoint(.me)
+        fake.healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(referenceDate: Date().addingTimeInterval(-600.5)))
+
+        fake.isAuthorized = true
+        fake.outcome = .collects
+        vm.recording.appBecameActive()
+        try await Task.sleep(for: .milliseconds(80))
+        fake.healthKit.setLiveMetricsForTesting(calories: 30)
+        #expect(vm.scoreVM.score.myScore == 15)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+
+        let session = try #require(vm.currentSession())
+        #expect((600 ... 602).contains(session.elapsedAtEnd ?? 0))
+        #expect(session.kcalAtEnd == 30)
+    }
+
+    @Test @MainActor func beforeFirstPointFollowsTheScoreOnBothSides() {
+        let vm = WorkoutSessionViewModel()
+        vm.startMatch(options: oneSet, isRemote: true)
+        #expect(vm.scoreVM.isBeforeFirstPoint)
+        vm.applyIncomingScoreStateForTest(ScoreState(
+            myScore: 15, yourScore: 0, myGameScore: 0, yourGameScore: 0,
+            mySetScore: 0, yourSetScore: 0, completedSets: [], isTieBreak: false
+        ))
+        #expect(!vm.scoreVM.isBeforeFirstPoint)
     }
 }
 

@@ -105,6 +105,25 @@ final class SessionPersistenceService {
         }
     }
 
+    /// 이어 붙인 세션 레코드가 이미 값을 담은 건강 앱 운동을 따로 보이지 않게 한다.
+    /// 종료 메시지보다 건강 앱 동기화가 빨랐다면 이미 가져온 레코드도 지운다.
+    func hideWorkouts(_ uuids: [UUID]) throws {
+        guard !uuids.isEmpty else { return }
+        guard let context else { throw PersistenceError.notConfigured }
+        do {
+            for record in try fetchAll() where record.isHealthKitImport && record.healthKitUUID.map(uuids.contains) == true {
+                context.delete(record)
+            }
+            for uuid in uuids where try !isHidden(uuid) {
+                context.insert(HiddenTennisWorkout(uuid: uuid))
+            }
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     private func isHidden(_ uuid: UUID) throws -> Bool {
         guard let context else { throw PersistenceError.notConfigured }
         return try context.fetchCount(FetchDescriptor<HiddenTennisWorkout>(predicate: #Predicate { $0.uuid == uuid })) > 0

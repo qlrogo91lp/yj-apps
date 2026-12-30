@@ -134,4 +134,43 @@ struct MatchEndMessageTests {
         #expect(decoded.workoutCalories == nil)
         #expect(decoded.workoutTotalCalories == nil)
     }
+
+    // MARK: - 재지 못한 칼로리
+
+    private func session(kcalAtEnd: Double?) -> MatchSession {
+        let session = MatchSession(
+            workoutSessionId: UUID(),
+            options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false),
+            kcalAtStart: 0
+        )
+        session.elapsedAtEnd = 900
+        session.kcalAtEnd = kcalAtEnd
+        session.totalKcalAtEnd = kcalAtEnd
+        return session
+    }
+
+    @Test func scoreOnlyMatchCarriesTimeWithoutCalories() throws {
+        let dict = MatchEndMessage(session: session(kcalAtEnd: nil)).toSaveDictionary()
+        #expect(dict["calories"] == nil)
+
+        let decoded = try #require(MatchEndMessage(from: dict))
+        #expect(decoded.durationSeconds == 900)
+        #expect(decoded.calories == nil)
+        #expect(decoded.totalCalories == nil)
+        #expect(decoded.workoutCalories == nil)
+    }
+
+    @Test func measuredZeroStaysZero() throws {
+        let decoded = try #require(MatchEndMessage(from: MatchEndMessage(session: session(kcalAtEnd: 0)).toSaveDictionary()))
+        #expect(decoded.calories == 0)
+        #expect(decoded.workoutCalories == 0)
+    }
+
+    @Test func mirroredScoreOnlyMatchStaysUnmeasured() throws {
+        let message = MatchEndMessage(session: session(kcalAtEnd: nil))
+        let restored = try #require(message.makeSession(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false),
+                                                        fallbackMatchId: UUID()))
+        #expect(restored.kcalAtEnd == nil)
+        #expect(restored.elapsedAtEnd == 900)
+    }
 }
