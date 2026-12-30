@@ -70,7 +70,7 @@ WorkoutDashboardView(metrics: viewModel.metrics,
 
 ### 와이어 포맷 (구버전 호환)
 
-`WorkoutMetricsMessage`의 키는 `elapsed`/`calories`/`totalCalories`/`heartRate`/`isPaused`.
+`WorkoutMetricsMessage`의 키는 `elapsed`/`calories`/`totalCalories`/`heartRate`/`isPaused`, 그리고 재지 못했을 때만 싣는 `isMeasured`(없으면 true).
 앞 넷은 초기 버전부터의 계약이라 이름을 바꾸지 않는다. 구버전이 `totalCalories`를 안 보내면
 `calories`로, `isPaused`를 안 보내면 `false`로 폴백한다.
 

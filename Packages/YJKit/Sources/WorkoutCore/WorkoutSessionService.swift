@@ -13,6 +13,10 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
     /// 정지 제외 기준시각 모델. 운동이 시작되기 전이나 시작에 실패하면 nil.
     /// 기존 `elapsedSeconds`(틱 카운터)는 그대로 유지한다 — 저장·전송 의미는 이 값에 의존하지 않는다.
     @Published public private(set) var elapsedDisplay: WorkoutElapsedDisplay?
+    /// 시작 실패와 도중 멈춤을 알린다. 알리기만 하고 실패한 세션을 스스로 정리하지 않는다 —
+    /// 정리하면 `stopWorkout()` 이 nil 을 돌려줘 결과에 기대는 앱의 기록이 사라진다.
+    /// 다시 시작하려면 호출부가 `stopWorkout()` 뒤에 `startWorkout()` 을 부른다.
+    @Published public private(set) var collectionState: WorkoutCollectionState = .idle
 
     /// 운동 생애주기(시작·종료)마다 바뀌는 세대 토큰. 지연 도착한 delegate 콜백이 이미 끝났거나
     /// 다음 운동이 시작된 뒤의 표시 모델을 덮어쓰지 않도록, 호출 시점에 캡처한 세대와 비교한다.
@@ -74,6 +78,26 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
         }
     }
 
+    /// 운동을 건강 앱에 쓸 수 있는지. 권한 창을 닫은 직후에는 거부도 `notDetermined` 로 나오므로
+    /// `sharingAuthorized` 가 아니면 모두 꺼진 것으로 본다.
+    public var isRecordingAuthorized: Bool {
+        store.authorizationStatus(for: .workoutType()) == .sharingAuthorized
+    }
+
+    /// `requestAuthorization()` 을 부르면 권한 창이 뜨는 상태인지.
+    public func shouldRequestAuthorization() async -> Bool {
+        guard isAvailable else { return false }
+        let status = try? await store.statusForAuthorizationRequest(toShare: typesToShare, read: typesToRead)
+        return status == .shouldRequest
+    }
+
+    /// 한 화면에서 운동을 다시 시작할 때 이전 운동의 심박·칼로리가 남지 않게 비운다.
+    public func resetLiveMetrics() {
+        currentHeartRate = 0
+        currentCalories = 0
+        currentBasalCalories = 0
+    }
+
     #if os(watchOS)
         public func startWorkout() {
             guard isAvailable, workoutSession == nil else { return }
@@ -97,6 +121,7 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
                 workoutSession = session
                 liveWorkoutBuilder = builder
 
+                collectionState = .starting
                 let now = Date()
                 startDate = now
                 currentDistanceMeters = 0
@@ -105,12 +130,21 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
                 beginElapsedDisplaySession(at: now)
 
                 session.startActivity(with: now)
-                builder.beginCollection(withStart: now) { [weak self] _, _ in
+                builder.beginCollection(withStart: now) { [weak self] success, _ in
                     DispatchQueue.main.async {
-                        self?.isWorkoutActive = true
+                        guard let self else { return }
+                        self.isWorkoutActive = true
+                        guard self.liveWorkoutBuilder === builder else { return }
+                        if !success {
+                            self.collectionState = self.collectionState.failing()
+                        } else if self.collectionState == .starting {
+                            self.collectionState = .collecting
+                        }
                     }
                 }
-            } catch {}
+            } catch {
+                collectionState = .failedToStart
+            }
         }
 
         public func pauseWorkout() {
@@ -157,7 +191,10 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
             // @Published 쓰기(아래 `isWorkoutActive`)와 같은 이유. 여기만 `await`로 완료를 기다리는
             // 까닭은 이 메서드가 반환된 "직후" 호출부(Ralli `endWorkout()`)가 `elapsedDisplay`를
             // 바로 읽기 때문이다 — fire-and-forget이면 그 시점에 아직 고정되지 않았을 수 있다.
-            await MainActor.run { self.endElapsedDisplaySession(at: endDate) }
+            await MainActor.run {
+                self.endElapsedDisplaySession(at: endDate)
+                self.collectionState = .idle
+            }
 
             // 세션을 끝내기(end) 전에 활동만 멈춘다. `.stopped` 동안은 앱이 백그라운드 실행 권한을 유지해
             // 손목을 내려도 아래 마무리(특히 finishWorkout — 건강 앱 운동 저장)가 멈추지 않는다.
@@ -309,7 +346,7 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
 
 #if os(watchOS)
     extension WorkoutSessionService: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
-        public func workoutSession(_: HKWorkoutSession,
+        public func workoutSession(_ workoutSession: HKWorkoutSession,
                                    didChangeTo toState: HKWorkoutSessionState,
                                    from _: HKWorkoutSessionState,
                                    date: Date)
@@ -322,10 +359,19 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
                 self.isWorkoutActive = toState == .running
                 self.isPaused = toState == .paused
                 self.applyElapsedDisplayState(toState, at: date, generation: generation)
+                // `stopWorkout()` 은 세션을 먼저 놓고 멈춘다. 아직 들고 있는데 끝났다면 앱이 요청한 종료가 아니다.
+                if toState == .stopped || toState == .ended { self.markFailed(workoutSession) }
             }
         }
 
-        public func workoutSession(_: HKWorkoutSession, didFailWithError _: Error) {}
+        public func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError _: Error) {
+            DispatchQueue.main.async { self.markFailed(workoutSession) }
+        }
+
+        private func markFailed(_ session: HKWorkoutSession) {
+            guard session === workoutSession else { return }
+            collectionState = collectionState.failing()
+        }
 
         public func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) {}
 
@@ -395,6 +441,11 @@ public final class WorkoutSessionService: NSObject, ObservableObject {
             if let elapsedSeconds { self.elapsedSeconds = elapsedSeconds }
             if let distanceMeters { currentDistanceMeters = distanceMeters }
             if let steps { currentSteps = steps }
+        }
+
+        /// 테스트·프리뷰 전용: 수집 결과를 직접 주입한다.
+        func setCollectionStateForTesting(_ state: WorkoutCollectionState) {
+            collectionState = state
         }
 
         /// 테스트·프리뷰 전용: 실제 HealthKit 세션 생명주기 없이 표시 모델을 직접 주입한다.
