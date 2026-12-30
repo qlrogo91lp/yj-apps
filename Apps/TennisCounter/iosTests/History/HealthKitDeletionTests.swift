@@ -68,6 +68,25 @@ extension HistoryViewModelTests {
         #expect(await spy.receivedUUIDs() == [[uuid]])
     }
 
+    /// 도중에 다시 시작한 운동은 건강 앱에 여러 개로 남는다. 앞 구간은 Ralli 에서 숨겨져 있어 여기서 지우지 않으면 지울 길이 없다.
+    @Test func deletingRestartedSessionPassesEveryPart() async throws {
+        let last = UUID(), first = UUID(), second = UUID()
+        let spy = WorkoutDeleterSpy(outcome: .deleted)
+        let fixture = try makeFixture(healthKitUUID: nil, workoutDeleter: spy)
+        let recorder = WorkoutSessionRecorder(persistence: fixture.persistence.sessions)
+        recorder.record(WorkoutEndMessage(sessionId: fixture.session.id, elapsedSeconds: 600, healthKitUUID: last,
+                                          otherHealthKitUUIDs: [first, second]))
+        fixture.viewModel.loadInitial()
+        let session = try #require(fixture.viewModel.listSessions.first { $0.id == fixture.session.id })
+
+        let task = try #require(fixture.viewModel.delete(session))
+        await task.value
+
+        let calls = await spy.receivedUUIDs()
+        #expect(calls.count == 1)
+        #expect(Set(calls.joined()) == [last, first, second])
+    }
+
     @Test func deleteWithoutHealthKitUUIDDoesNotCallDeleter() async throws {
         let spy = WorkoutDeleterSpy(outcome: .failed)
         let fixture = try makeFixture(healthKitUUID: nil, workoutDeleter: spy)

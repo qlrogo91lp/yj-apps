@@ -55,8 +55,7 @@ final class WorkoutSessionRecorder {
         record.averageHeartRate = message.averageHeartRate
         record.healthKitUUID = message.healthKitUUID
         do {
-            try persistence.hideWorkouts(message.otherHealthKitUUIDs)
-            try persistence.upsert(record)
+            try persistence.upsert(record, hiding: message.otherHealthKitUUIDs)
             consume(message)
             return record
         } catch {

@@ -141,9 +141,28 @@ struct TennisWorkoutImportTests {
         let part = workout()
         if importedFirst { try fixture.sessions.importWorkouts([part], matches: []) }
 
-        try fixture.sessions.hideWorkouts([part.uuid])
+        let merged = WorkoutSessionRecord()
+        merged.workoutSessionId = UUID()
+        merged.healthKitUUID = UUID()
+        merged.activeCalories = 200
+        try fixture.sessions.upsert(merged, hiding: [part.uuid])
         try fixture.sessions.importWorkouts([part], matches: [])
 
-        #expect(try fixture.sessions.fetchAll().isEmpty)
+        #expect(try fixture.sessions.fetchAll().map(\.activeCalories) == [200])
+    }
+
+    /// 앞 구간을 숨길 때 지우는 것은 건강 앱에서 가져온 사본뿐이다. 워치가 보낸 세션 기록은 남는다.
+    @Test func hidingEarlierPartKeepsRecordedSession() throws {
+        let fixture = try TestPersistence.make(), uuid = UUID()
+        let recorded = WorkoutSessionRecord()
+        recorded.workoutSessionId = UUID()
+        recorded.healthKitUUID = uuid
+        try fixture.sessions.upsert(recorded)
+
+        let merged = WorkoutSessionRecord()
+        merged.workoutSessionId = UUID()
+        try fixture.sessions.upsert(merged, hiding: [uuid])
+
+        #expect(try fixture.sessions.fetchAll().count == 2)
     }
 }
