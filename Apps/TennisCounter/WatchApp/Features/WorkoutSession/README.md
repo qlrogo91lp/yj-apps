@@ -120,7 +120,7 @@ endWorkout()
   AppGroup defaults: isWorkoutActive = false
   WidgetCenter 갱신
   connectivity.clearSessionContext()  ←  상대 콜드 런치 시 stale 세션 채택 방지
-  healthKit.stopWorkout() → 최종 워크아웃 결과 계산
+  recording.finish() → 최종 워크아웃 결과 계산
   connectivity.sendWorkoutEnd(sessionId: activeSessionId, result:, startedAt:)
 ```
 
@@ -129,8 +129,10 @@ endWorkout()
 ### init에서 구성하는 Combine 바인딩
 
 ```
-1. healthKit.$isPaused  →  self.$isPaused (assign)
-   healthKit.$isPaused (dropFirst)  →  broadcastMetrics()  ←  pause 상태 변화를 즉시 앵커로 알림
+1. recording.$isPaused / $clock / $state / $notice  →  self 의 같은 값 (assign)
+   recording.$isPaused (dropFirst)  →  broadcastMetrics()  ←  pause 상태 변화를 즉시 앵커로 알림
+   recording.$state (dropFirst)     →  broadcastMetrics()  ←  재지 못하고 있음을 폰에 알림
+   (recording 이 healthKit 의 정지·시계·수집 상태를 구독한다. 세션이 없을 때도 시계와 정지가 동작한다)
 
 2. CombineLatest4(elapsed, calories, basal, heartRate)  →  currentMetrics (화면 표시용)
 
@@ -145,7 +147,7 @@ endWorkout()
    scoreVM.onMatchFinished               →  finishMatch(result:completedSets:)
    scoreVM.onStateChanged + isDriver     →  connectivity.sendScoreState()
    connectivity.$receivedScoreState      →  scoreVM.applyRemoteState()
-   connectivity.$isWatchReachable        →  재연결 시 현재 scoreState 재전송
+   connectivity.$isWatchReachable        →  재연결 시 현재 scoreState 재전송, 재지 못하고 있으면 broadcastMetrics()
 
 5. healthKit.$currentHeartRate (5초 throttle)  →  broadcastMetrics()  →  iOS 전송
 ```
@@ -175,8 +177,8 @@ handleIncomingWorkoutEnd(message: WorkoutEndMessage)
 ```
 handleIncomingPauseCommand(msg: WorkoutPauseMessage) -> Bool
   guard msg.sessionId == activeSessionId   ←  다른 세션 명령은 무시(false 반환)
-  shouldPause ? healthKit.pauseWorkout() : healthKit.resumeWorkout()
-  → healthKit.$isPaused 변화 → broadcastMetrics()로 앵커 회신 → 폰 UI 갱신
+  shouldPause ? recording.pause() : recording.resume()   ←  세션이 있으면 HKWorkoutSession, 없으면 자체 시계를 멈춘다
+  → recording.$isPaused 변화 → broadcastMetrics()로 앵커 회신 → 폰 UI 갱신
 ```
 
 워치가 직접 pause 버튼을 눌렀을 때와 경로가 같다 (`$isPaused` → 앵커 브로드캐스트). 폰은 이 앵커를 받기 전까지 `isPaused`를 바꾸지 않는다.
