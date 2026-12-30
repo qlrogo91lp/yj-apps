@@ -891,4 +891,85 @@ struct ScoreViewModelTests {
         winGames(vm, .opponent, 1)
         #expect(sets(vm) == [[6, 6]])
     }
+
+    // MARK: - 듀스까지 간 타이의 승패
+
+    /// (게임 수, 타이 시작 게임) — 고를 수 있는 타이 전부.
+    private static let tieRules = [(6, 5), (6, 6), (5, 5), (4, 4)]
+
+    /// `tie`:`tie` 를 만들어 타이브레이크에 들어간다.
+    @MainActor private func reachTie(_ vm: ScoreViewModel, _ tie: Int) {
+        winGames(vm, .me, tie - 1)
+        winGames(vm, .opponent, tie)
+        winGames(vm, .me, 1)
+    }
+
+    /// `loserPoints` 동점까지 번갈아 낸 뒤 `winner` 가 두 점을 연달아 낸다 (7 → 9:7).
+    @MainActor private func winTieAfterDeuce(_ vm: ScoreViewModel, winner: PlayerSide, loserPoints: Int) {
+        for _ in 0 ..< loserPoints {
+            vm.addPoint(.me)
+            vm.addPoint(.opponent)
+        }
+        winPoints(vm, winner, 2)
+    }
+
+    @Test(arguments: tieRules, [7, 8, 10])
+    @MainActor func setTie_opponentWinsAfterDeuce_isLoss(rule: (games: Int, tie: Int), loserPoints: Int) {
+        let vm = ScoreViewModel(
+            options: MatchOptions(mode: .oneSet, noAdRule: true, tieBreakAt: rule.tie, gameThreshold: rule.games),
+            undoGuardInterval: 0
+        )
+        var result: MatchResult?
+        vm.onMatchFinished = { matchResult, _ in result = matchResult }
+        reachTie(vm, rule.tie)
+        winTieAfterDeuce(vm, winner: .opponent, loserPoints: loserPoints)
+        #expect(sets(vm) == [[rule.tie, rule.tie + 1]])
+        #expect(vm.mySetScore == 0)
+        #expect(vm.yourSetScore == 1)
+        #expect(result == .loss)
+    }
+
+    @Test(arguments: tieRules, [7, 8, 10])
+    @MainActor func setTie_iWinAfterDeuce_isWin(rule: (games: Int, tie: Int), loserPoints: Int) {
+        let vm = ScoreViewModel(
+            options: MatchOptions(mode: .oneSet, noAdRule: true, tieBreakAt: rule.tie, gameThreshold: rule.games),
+            undoGuardInterval: 0
+        )
+        var result: MatchResult?
+        vm.onMatchFinished = { matchResult, _ in result = matchResult }
+        reachTie(vm, rule.tie)
+        winTieAfterDeuce(vm, winner: .me, loserPoints: loserPoints)
+        #expect(sets(vm) == [[rule.tie + 1, rule.tie]])
+        #expect(vm.mySetScore == 1)
+        #expect(vm.yourSetScore == 0)
+        #expect(result == .win)
+    }
+
+    @Test(arguments: [10, 11])
+    @MainActor func matchTie_opponentWinsAfterDeuce_isLoss(loserPoints: Int) {
+        let vm = tieAtFive(.bestOfThree, matchTieBreak: true)
+        var result: MatchResult?
+        vm.onMatchFinished = { matchResult, _ in result = matchResult }
+        winGames(vm, .me, 6)
+        winGames(vm, .opponent, 6)
+        winTieAfterDeuce(vm, winner: .opponent, loserPoints: loserPoints)
+        #expect(sets(vm) == [[6, 0], [0, 6], [loserPoints, loserPoints + 2]])
+        #expect(vm.mySetScore == 1)
+        #expect(vm.yourSetScore == 2)
+        #expect(result == .loss)
+    }
+
+    @Test(arguments: [10, 11])
+    @MainActor func matchTie_iWinAfterDeuce_isWin(loserPoints: Int) {
+        let vm = tieAtFive(.bestOfThree, matchTieBreak: true)
+        var result: MatchResult?
+        vm.onMatchFinished = { matchResult, _ in result = matchResult }
+        winGames(vm, .me, 6)
+        winGames(vm, .opponent, 6)
+        winTieAfterDeuce(vm, winner: .me, loserPoints: loserPoints)
+        #expect(sets(vm) == [[6, 0], [0, 6], [loserPoints + 2, loserPoints]])
+        #expect(vm.mySetScore == 2)
+        #expect(vm.yourSetScore == 1)
+        #expect(result == .win)
+    }
 }
