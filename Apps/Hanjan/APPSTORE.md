@@ -10,13 +10,13 @@
 ### ko
 
 ```
-한잔
+한잔 - 음주 기록과 주량 관리
 ```
 
 ### en-US
 
 ```
-Hanjan
+Hanjan - Drink Tracker
 ```
 
 ## 부제 (30자)
@@ -24,13 +24,13 @@ Hanjan
 ### ko
 
 ```
-내 페이스를 위한 음주 기록
+내가 정한 한도까지만, 천천히
 ```
 
 ### en-US
 
 ```
-Drink tracking at your pace
+Stay within your own limit
 ```
 
 ## 키워드 (100자)
