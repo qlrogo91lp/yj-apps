@@ -105,4 +105,59 @@ struct ConnectivityMessagesTests {
         }
         #expect(decoded.options.matchTieBreak == false)
     }
+
+    // MARK: - 타이 시작 게임 (한쪽만 업데이트된 경우 포함)
+
+    private func startPayload(tieBreakAt: Int?, gameThreshold: Int = 6) -> [String: Any] {
+        SessionStartMessage(
+            sessionId: UUID(),
+            options: MatchOptions(mode: .oneSet, noAdRule: true, tieBreakAt: tieBreakAt, gameThreshold: gameThreshold)
+        ).toDictionary()
+    }
+
+    /// 예전 버전이 보내는 메시지 — 새 키가 없다.
+    private func legacyPayload(noTieRule: Bool, gameThreshold: Int) -> [String: Any] {
+        [
+            "type": "sessionStart", "sessionId": UUID().uuidString, "mode": "one_set",
+            "noAdRule": true, "noTieRule": noTieRule, "gameThreshold": gameThreshold,
+            "matchTieBreak": false, "workoutStartDate": 1_000_000.0,
+        ]
+    }
+
+    @Test(arguments: [nil, 5, 6])
+    func sessionStart_roundTripsTieBreakAt(tieBreakAt: Int?) {
+        let decoded = SessionStartMessage(from: startPayload(tieBreakAt: tieBreakAt))
+        #expect(decoded != nil)
+        #expect(decoded?.options.tieBreakAt == tieBreakAt)
+        #expect(decoded?.options.gameThreshold == 6)
+    }
+
+    @Test func sessionStart_tieAtFiveStillSendsLegacyKeys() {
+        let payload = startPayload(tieBreakAt: 5)
+        #expect(payload["noTieRule"] as? Bool == false)
+        #expect(payload["gameThreshold"] as? Int == 6)
+        #expect(payload["tieBreakAt"] as? Int == 5)
+    }
+
+    @Test func sessionStart_noTieSendsLegacyKeyOnly() {
+        let payload = startPayload(tieBreakAt: nil)
+        #expect(payload["noTieRule"] as? Bool == true)
+        #expect(payload["tieBreakAt"] == nil)
+    }
+
+    @Test(arguments: [4, 5, 6])
+    func sessionStart_fromLegacyPeerKeepsOldMeaning(games: Int) {
+        let tie = SessionStartMessage(from: legacyPayload(noTieRule: false, gameThreshold: games))
+        #expect(tie?.options.tieBreakAt == games)
+        let noTie = SessionStartMessage(from: legacyPayload(noTieRule: true, gameThreshold: games))
+        #expect(noTie != nil)
+        #expect(noTie?.options.tieBreakAt == nil)
+    }
+
+    @Test(arguments: [0, 3, 7])
+    func sessionStart_unknownTieBreakAtFallsBackToLegacyMeaning(value: Int) {
+        var payload = legacyPayload(noTieRule: false, gameThreshold: 6)
+        payload["tieBreakAt"] = value
+        #expect(SessionStartMessage(from: payload)?.options.tieBreakAt == 6)
+    }
 }

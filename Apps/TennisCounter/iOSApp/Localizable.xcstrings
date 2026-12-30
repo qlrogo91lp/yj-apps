@@ -871,18 +871,172 @@
         }
       }
     },
-    "mode_no_tie" : {
+    "mode_tie" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Tiebreak"
+            "value" : "Tiebreak"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No-Tiebreak"
+            "value" : "타이브레이크"
+          }
+        }
+      }
+    },
+    "mode_tie_none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "없음"
+          }
+        }
+      }
+    },
+    "mode_tie_rule_4_none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4-2 wins · draw at 4-4"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4:2면 끝 · 4:4면 무승부"
+          }
+        }
+      }
+    },
+    "mode_tie_rule_4_4" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4-2 wins · tiebreak at 4-4"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4:2면 끝 · 4:4면 타이"
+          }
+        }
+      }
+    },
+    "mode_tie_rule_5_none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5-3 wins · draw at 5-5"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5:3이면 끝 · 5:5면 무승부"
+          }
+        }
+      }
+    },
+    "mode_tie_rule_5_5" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5-3 wins · tiebreak at 5-5"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5:3이면 끝 · 5:5면 타이"
+          }
+        }
+      }
+    },
+    "mode_tie_rule_6_none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6-4 wins · draw at 6-6"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6:4면 끝 · 6:6이면 무승부"
+          }
+        }
+      }
+    },
+    "mode_tie_rule_6_5" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6-4 wins · tiebreak at 5-5"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6:4면 끝 · 5:5면 타이"
+          }
+        }
+      }
+    },
+    "mode_tie_rule_6_6" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6-4 wins · tiebreak at 6-6"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6:4면 끝 · 6:6이면 타이"
+          }
+        }
+      }
+    },
+    "mode_tie_value_format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld-%1$lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld:%1$lld"
           }
         }
       }

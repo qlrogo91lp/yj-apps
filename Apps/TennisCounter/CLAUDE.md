@@ -45,7 +45,8 @@ Shared/
 │   ├── MatchPhase.swift     # 경기 진행 단계 enum (mode → playing → result)
 │   ├── MatchResult.swift    # 경기 결과 struct
 │   ├── MatchSession.swift   # 진행 중 경기 세션 상태
-│   └── SetScore.swift       # 세트 점수 struct
+│   ├── SetScore.swift       # 세트 점수 struct
+│   └── TieBreakPreference.swift  # 모드 화면에서 고른 타이 규칙 (저장·선택지·문구 키)
 │   # 워크아웃 메트릭(WorkoutMetrics)은 YJKit WorkoutCore 타입을 쓴다 — 앱에 정의하지 않는다
 ├── Persistence/
 │   │  # SwiftData @Model 클래스. DB 스키마 역할.
@@ -93,7 +94,8 @@ iOSApp/
     │       │   ├── ModeView.swift
     │       │   ├── ModeViewModel.swift
     │       │   └── Components/
-    │       │       └── ModeOptionItem.swift
+    │       │       ├── ModeOptionItem.swift
+    │       │       └── TieBreakPicker.swift
     │       ├── Score/                       # 점수 입력 화면
     │       │   ├── ScoreView.swift
     │       │   ├── ScoreViewModel.swift
@@ -147,7 +149,8 @@ WatchApp/
             │   ├── ModeView.swift
             │   ├── ModeViewModel.swift
             │   └── Components/
-            │       └── ModeOptionItem.swift
+            │       ├── ModeOptionItem.swift
+            │       └── TieBreakRow.swift
             ├── Score/                       # 점수 입력 화면
             │   ├── ScoreView.swift
             │   ├── ScoreViewModel.swift

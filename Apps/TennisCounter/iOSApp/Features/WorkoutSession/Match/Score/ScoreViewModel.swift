@@ -237,21 +237,23 @@ final class ScoreViewModel: ObservableObject {
         let my = myGameScore, your = yourGameScore
 
         if tieBreakInProgress {
-            if (my == threshold + 1 && your == threshold) || (your == threshold + 1 && my == threshold) {
+            let tie = options.tieBreakAt ?? threshold
+            if (my == tie + 1 && your == tie) || (your == tie + 1 && my == tie) {
                 tieBreakInProgress = false
                 finalizeSet(winner: my > your ? .me : .opponent)
             }
             return
         }
 
-        if my == threshold, your == threshold {
-            if options.noTieRule {
-                completedSets.append((my: my, your: your))
-                matchResult = .draw
-            } else {
-                score.setTieBreakMode()
-                tieBreakInProgress = true
-            }
+        if let tie = options.tieBreakAt, my == tie, your == tie {
+            score.setTieBreakMode()
+            tieBreakInProgress = true
+            return
+        }
+
+        if options.noTieRule, my == threshold, your == threshold {
+            completedSets.append((my: my, your: your))
+            matchResult = .draw
             return
         }
 

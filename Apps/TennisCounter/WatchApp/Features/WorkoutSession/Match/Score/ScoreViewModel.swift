@@ -211,25 +211,26 @@ class ScoreViewModel: ObservableObject {
         let my = myGameScore, your = yourGameScore
 
         if tieBreakInProgress {
-            if (my == threshold + 1 && your == threshold) || (your == threshold + 1 && my == threshold) {
+            let tie = options.tieBreakAt ?? threshold
+            if (my == tie + 1 && your == tie) || (your == tie + 1 && my == tie) {
                 tieBreakInProgress = false
-                let winner: PlayerSide = my == threshold + 1 ? .me : .opponent
+                let winner: PlayerSide = my > your ? .me : .opponent
                 return finalizeSet(winner: winner)
             }
             return nil
         }
 
-        if my == threshold, your == threshold {
-            if options.noTieRule {
-                completedSets.append(SetScore(my: my, your: your))
-                matchResult = .draw
-                onMatchFinished?(.draw, completedSets)
-                return .matchFinished(.draw)
-            } else {
-                score.setTieBreakMode()
-                tieBreakInProgress = true
-            }
+        if let tie = options.tieBreakAt, my == tie, your == tie {
+            score.setTieBreakMode()
+            tieBreakInProgress = true
             return nil
+        }
+
+        if options.noTieRule, my == threshold, your == threshold {
+            completedSets.append(SetScore(my: my, your: your))
+            matchResult = .draw
+            onMatchFinished?(.draw, completedSets)
+            return .matchFinished(.draw)
         }
 
         let maxG = max(my, your), minG = min(my, your)

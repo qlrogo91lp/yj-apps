@@ -24,6 +24,8 @@ struct SessionStartMessage: ConnectivityMessage {
             "matchTieBreak": options.matchTieBreak,
             "workoutStartDate": workoutStartDate.timeIntervalSince1970,
         ]
+        // 구버전 상대는 이 키를 모르고 noTieRule·gameThreshold 만 읽는다.
+        if let tieBreakAt = options.tieBreakAt { dict["tieBreakAt"] = tieBreakAt }
         if let matchId { dict["matchId"] = matchId.uuidString }
         return dict
     }
@@ -36,11 +38,16 @@ struct SessionStartMessage: ConnectivityMessage {
               let mode = MatchFormat(rawValue: modeRaw) else { return nil }
         sessionId = id
         matchId = (dict["matchId"] as? String).flatMap(UUID.init(uuidString:))
+        let gameThreshold = dict["gameThreshold"] as? Int ?? 6
+        // 구버전 페이로드에는 tieBreakAt 이 없다 — 타이는 gameThreshold 동점에서 시작한다는 예전 뜻으로 읽는다.
+        let legacyTieBreakAt = (dict["noTieRule"] as? Bool ?? false) ? nil : gameThreshold
+        let tieBreakAt = (dict["tieBreakAt"] as? Int)
+            .flatMap { MatchOptions.tieBreakChoices(gameThreshold: gameThreshold).contains($0) ? $0 : nil }
         options = MatchOptions(
             mode: mode,
             noAdRule: dict["noAdRule"] as? Bool ?? true,
-            noTieRule: dict["noTieRule"] as? Bool ?? false,
-            gameThreshold: dict["gameThreshold"] as? Int ?? 6,
+            tieBreakAt: tieBreakAt ?? legacyTieBreakAt,
+            gameThreshold: gameThreshold,
             matchTieBreak: dict["matchTieBreak"] as? Bool ?? false
         )
         let ts = dict["workoutStartDate"] as? Double ?? Date().timeIntervalSince1970
