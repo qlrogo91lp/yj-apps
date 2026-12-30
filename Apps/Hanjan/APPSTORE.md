@@ -10,13 +10,13 @@
 ### ko
 
 ```
-한잔
+한잔 - 음주 기록과 주량 관리
 ```
 
 ### en-US
 
 ```
-Hanjan
+Hanjan - Drink Tracker
 ```
 
 ## 부제 (30자)
@@ -24,13 +24,13 @@ Hanjan
 ### ko
 
 ```
-내 페이스를 위한 음주 기록
+내가 정한 한도까지만, 천천히
 ```
 
 ### en-US
 
 ```
-Drink tracking at your pace
+Stay within your own limit
 ```
 
 ## 키워드 (100자)
@@ -38,13 +38,13 @@ Drink tracking at your pace
 ### ko
 
 ```
-음주기록,주량,한도,잔수,소주,맥주,소맥,와인,막걸리,하이볼,술자리,술,절주,음주량,알코올,회식,모임,약속,애플워치,캘린더,통계,습관
+금주,한도,잔수,소주,맥주,소맥,와인,막걸리,하이볼,술자리,술,절주,음주량,알코올,회식,모임,약속,애플워치,캘린더,통계,습관,숙취,건배,다이어리
 ```
 
 ### en-US
 
 ```
-alcohol,tracker,limit,soju,beer,wine,glass,watch,calendar,log,habits,history,moderation,counter
+alcohol,soju,beer,wine,glass,watch,calendar,log,habits,history,moderation,counter,diary,intake,pace
 ```
 
 ## 프로모션 텍스트 (170자)
