@@ -53,7 +53,7 @@ class ModeViewModel: ObservableObject {
         matchTieBreak = defaults.object(forKey: "lastMatchTieBreak") as? Bool ?? false
     }
 
-    /// 누를 때마다 다음 값으로 넘어간다 (6:6 → 없음 → 5:5).
+    /// 누를 때마다 다음 값으로 넘어간다 (6게임이면 없음 → 5:5 → 6:6).
     func selectNextTieBreak() {
         let choices = tieBreakChoices
         let next = ((choices.firstIndex(of: tieBreakAt) ?? 0) + 1) % choices.count
