@@ -91,6 +91,10 @@ startWorkout()
   AppGroup defaults: isWorkoutActive = true
   WidgetCenter 갱신 (Complication 업데이트)
 
+startSelectedMatch(options:)  ←  경기 고르는 화면의 버튼 (저장한 경기 · 1세트 · 3세트)
+  phase 가 .modeSelection 일 때만 startMatch 를 부른다. 빠르게 두 번 눌러도 경기는 하나
+  true 를 돌려받은 ModeView 가 그때 마지막 설정으로 기억한다
+
 startMatch(options:, sessionId:, isRemote:)
   isDriver = !isRemote
   hasSyncedSession = true

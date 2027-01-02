@@ -134,7 +134,7 @@ struct WorkoutSessionView: View {
     private var centerView: some View {
         switch viewModel.phase {
         case .modeSelection:
-            ModeView(onStart: { viewModel.startMatch(options: $0) })
+            ModeView(onStart: { viewModel.startSelectedMatch(options: $0) })
         case .playing:
             ScoreView(
                 viewModel: viewModel.scoreVM,

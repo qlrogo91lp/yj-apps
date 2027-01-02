@@ -45,6 +45,7 @@ Shared/
 │   ├── MatchPhase.swift     # 경기 진행 단계 enum (mode → playing → result)
 │   ├── MatchResult.swift    # 경기 결과 struct
 │   ├── MatchSession.swift   # 진행 중 경기 세션 상태
+│   ├── SavedMatch.swift     # 워치에 저장한 자주 하는 경기 (바뀌지 않는 id + 설정)
 │   ├── SetScore.swift       # 세트 점수 struct
 │   └── TieBreakPreference.swift  # 모드 화면에서 고른 타이 규칙 (저장·선택지·문구 키)
 │   # 워크아웃 메트릭(WorkoutMetrics)은 YJKit WorkoutCore 타입을 쓴다 — 앱에 정의하지 않는다
@@ -132,7 +133,10 @@ WatchApp/
 ├── WatchApp.swift         # @main 진입점 → HomeView(). MatchSaveOutbox.shared 를 앱 수명 내내 연결
 ├── Components/
 │   └── BackButton.swift   # 공통 뒤로가기 버튼
+├── Extensions/
+│   └── MatchOptions+Name.swift  # 설정으로 저절로 짓는 경기 이름
 ├── Services/
+│   ├── SavedMatchStore.swift  # 자주 하는 경기 저장소 — 워치 UserDefaults 에만, 5개까지. 모르는 값도 지우지 않는다
 │   └── MatchSaveOutbox.swift  # 경기 저장 보관함 — 폰 ACK(matchId)를 받을 때까지 UserDefaults 에 두고 활성화·연결 복귀 때 재전송
 └── Features/
     ├── Home/
@@ -157,9 +161,15 @@ WatchApp/
         └── Match/                       # 경기 흐름 — 모드 선택 → 점수 입력 → 결과
             ├── Mode/                        # 포맷 선택 화면
             │   ├── ModeView.swift
-            │   ├── ModeViewModel.swift
+            │   ├── ModeViewModel.swift          # 마지막 설정과 저장한 경기. 화면 없이 id 로 시작할 설정을 읽을 수 있다
+            │   ├── SavedMatchListView.swift     # 고칠 경기 고르기
+            │   ├── SavedMatchEditView.swift     # 저장·고치기·지우기
+            │   ├── SavedMatchEditViewModel.swift
             │   └── Components/
             │       ├── ModeOptionItem.swift
+            │       ├── OptionRow.swift
+            │       ├── QuietButton.swift
+            │       ├── SavedMatchCard.swift
             │       └── TieBreakRow.swift
             ├── Score/                       # 점수 입력 화면
             │   ├── ScoreView.swift
@@ -195,6 +205,7 @@ TennisLiveActivity/
 - **ScoreViewModel**: `Score` 인스턴스를 소유, 게임/세트 레벨 로직 담당. iOS·Watch 모두 `WorkoutSession/Match/Score/ScoreViewModel.swift`에 위치.
 - **ScoreView**: `ScoreViewModel`을 바인딩. 경기 종료 시 `MatchResultView`로 전환.
 - **WorkoutRecording** (워치): 운동의 시간·칼로리는 `healthKit` 이 아니라 여기서 읽는다. 기록이 꺼져 있어도 시간은 흐르고, `isMeasured` 가 false 면 칼로리·심박은 0 이 아니라 nil 로 보내 폰 기록에 "–"로 보인다. 운동을 시작하는 곳이 늘어도 `start()` 만 부르면 같은 안내가 나온다.
+- **자주 하는 경기** (워치): 화면 밖(동작 버튼 등)에서 시작할 때도 `ModeViewModel().options(savedMatchId:)` 로 설정을 읽고 시작한 뒤 `remember(_:)` 를 부른다. 지운 경기면 마지막 설정이 나온다. 사용자가 누른 시작은 `startMatch` 가 아니라 `startSelectedMatch` 를 쓴다 — 경기 중이면 시작하지 않는다.
 - **Shared/Persistence/**: SwiftData `@Model` 클래스. `MatchPersistenceService`를 통해서만 접근.
 - **Roadmap**: Phase 1-A (SwiftData + WatchConnectivity) 구현 완료. Phase 1-B에서 HealthKit + Live Activity. Phase 2에서 Firebase 멀티 모드 + StoreKit 2.
 
@@ -264,9 +275,11 @@ iosTests/
 
 watchosTests/
 ├── Services/
-│   └── MatchSaveOutboxTests.swift       # WatchApp/Services/ 대응
+│   ├── MatchSaveOutboxTests.swift       # WatchApp/Services/ 대응
+│   └── SavedMatchStoreTests.swift
 └── WorkoutSession/
     ├── WorkoutSessionViewModelTests.swift  # WatchApp/Features/WorkoutSession/ 대응
+    ├── SavedMatchStartTests.swift          # 두 번 눌러도 경기 하나
     ├── Recording/
     │   ├── WorkoutRecordingStateTests.swift
     │   └── WorkoutRecordingTests.swift
