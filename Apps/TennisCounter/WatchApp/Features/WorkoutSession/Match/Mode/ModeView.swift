@@ -45,7 +45,7 @@ struct ModeView: View {
                 }
                 .padding(.horizontal, 8)
             }
-            // 새로 저장한 경기는 맨 위에 생긴다. 맨 아래 버튼에 머물면 저장됐는지 보이지 않는다.
+            // 새 경기는 화면 위쪽, 저장한 것들의 맨 끝에 생긴다. 맨 아래 버튼에 머물면 저장됐는지 보이지 않는다.
             .onChange(of: selectionVM.savedMatches.count) { old, new in
                 if new > old { proxy.scrollTo(top, anchor: .top) }
             }

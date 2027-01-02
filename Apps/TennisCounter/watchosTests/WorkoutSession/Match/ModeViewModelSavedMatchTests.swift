@@ -38,6 +38,30 @@ struct ModeViewModelSavedMatchTests {
         }
     }
 
+    /// 6게임에서 고른 5:5 는 4게임 경기를 해도 남는다. 타이를 게임 수보다 먼저 적으면 6게임의 타이로 적혀 지워진다.
+    @Test func startingSavedFourGamesNoTie_keepsFiveFiveForSixGamesLikeByHand() throws {
+        let id = try id(MatchOptions(mode: .oneSet, noAdRule: true, tieBreakAt: nil, gameThreshold: 4))
+        let byHandDefaults = makeEmptyDefaults()
+        for defaults in [defaults, byHandDefaults] {
+            ModeViewModel(defaults: defaults).tieBreakAt = 5
+        }
+
+        let vm = ModeViewModel(defaults: defaults)
+        vm.remember(vm.options(savedMatchId: id))
+        let byHand = ModeViewModel(defaults: byHandDefaults)
+        byHand.gameThreshold = 4
+        byHand.tieBreakAt = nil
+
+        for defaults in [defaults, byHandDefaults] {
+            let next = ModeViewModel(defaults: defaults)
+            #expect(next.gameThreshold == 4)
+            #expect(next.tieBreakAt == nil)
+            next.selectNextTieBreak()
+            next.gameThreshold = 6
+            #expect(next.tieBreakAt == 5)
+        }
+    }
+
     /// 1세트에서는 쓰지 않는 값이다. 저장할 때의 값으로 되돌리면 다음 3세트 경기의 규칙이 몰래 바뀐다.
     @Test func startingSavedOneSet_keepsCurrentMatchTieBreak() throws {
         let id = try id(fiveFive)

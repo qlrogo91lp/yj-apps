@@ -30,7 +30,7 @@ HealthKit 운동 세션과 운동시간의 기준은 Watch가 소유한다.
 | SwiftData · 점수 | 기존 `default.store`에 경기·세트, 경기 ID·워크아웃 세션 ID, 경기 시작·종료·구간 시간을 저장한다. 이 저장소만 `iCloud.com.yj.TennisCounter`로 미러링한다. CloudKit 컨테이너를 열 수 없으면 같은 파일에 로컬로 저장한다. |
 | SwiftData · 건강 지표 | iPhone의 `Health/metrics.store`에 워크아웃 최종값·HealthKit UUID, 경기별 심박·에너지·운동 누적값, 사용자가 지운 운동 UUID를 저장한다. CloudKit을 끄고 폴더 전체를 기기 백업에서 제외한다. |
 | HealthKit | Watch가 테니스 운동을 저장한다. iPhone은 사용자가 허용한 테니스 운동·에너지·심박을 읽어 기록과 연결한다. 건강 앱 자체의 기기 간 동기화는 사용자의 건강 설정을 따른다. |
-| UserDefaults | 폰·워치 각각의 마지막 경기 옵션, iOS 온보딩 확인 여부 |
+| UserDefaults | 폰·워치 각각의 마지막 경기 옵션, iOS 온보딩 확인 여부, 워치에 저장한 자주 하는 경기 5개까지([SavedMatchStore](WatchApp/Services/SavedMatchStore.swift), 폰과 맞추지 않음) |
 | Watch의 UserDefaults 보관함 | 폰의 경기별 저장 ACK를 받을 때까지 [MatchSaveOutbox](WatchApp/Services/MatchSaveOutbox.swift)에 보관하고 재전송 |
 | App Group UserDefaults | Watch 앱→컴플리케이션의 운동 활성 상태. `group.com.yj.TennisCounter` |
 
