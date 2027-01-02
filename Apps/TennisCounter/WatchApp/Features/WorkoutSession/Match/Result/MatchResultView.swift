@@ -27,9 +27,10 @@ struct MatchResultView: View {
             }
 
             if session.options.mode == .bestOfThree, !session.completedSets.isEmpty {
-                HStack {
+                // 40mm 에서 "6 : 5 | 5 : 6 | [10–7]" 이 한 줄에 들어가야 한다.
+                HStack(spacing: 2) {
                     ForEach(Array(session.completedSets.enumerated()), id: \.offset) { index, set in
-                        HStack {
+                        HStack(spacing: 2) {
                             Text(verbatim: set.isMatchTieBreak ? "[\(set.my)–\(set.your)]" : "\(set.my) : \(set.your)")
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundColor(.white.opacity(0.7))
@@ -42,6 +43,8 @@ struct MatchResultView: View {
                         }
                     }
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
 
             Spacer()

@@ -38,11 +38,13 @@ struct ModeView: View {
                     .buttonStyle(.plain)
                 }
 
-                Toggle(String(localized: "mode_no_ad"), isOn: $selectionVM.noAdRule)
-                    .font(.system(size: 14))
-                    .toggleStyle(SwitchToggleStyle(tint: .green))
+                TieBreakRow(
+                    tieBreakAt: selectionVM.tieBreakAt,
+                    ruleKey: selectionVM.tieBreakRuleKey,
+                    onNext: { selectionVM.selectNextTieBreak() }
+                )
 
-                Toggle(String(localized: "mode_no_tie"), isOn: $selectionVM.noTieRule)
+                Toggle(String(localized: "mode_no_ad"), isOn: $selectionVM.noAdRule)
                     .font(.system(size: 14))
                     .toggleStyle(SwitchToggleStyle(tint: .green))
 

@@ -272,12 +272,12 @@ addPoint(_ side:)
   항상:     onStateChanged?()  ←  WorkoutSessionViewModel이 여기서 LiveActivity 갱신 + 전송
 
 checkSetUpdate()
-  threshold (기본 6게임) 기준:
+  threshold = 세트를 이기는 게임 수(4·5·6), tieBreakAt = 타이를 시작하는 게임 수(nil 이면 타이 없음).
+  tieBreakAt 은 threshold 와 같고, 6게임 세트에서만 5(5:5 타이)를 고를 수 있다
   1. tieBreakInProgress:
-       (threshold+1) : threshold 이면 finalizeSet
-  2. my == your == threshold:
-       noTieRule=false → setTieBreakMode(), tieBreakInProgress=true
-       noTieRule=true  → .draw 종료
+       (tieBreakAt+1) : tieBreakAt 이면 finalizeSet
+  2. my == your == tieBreakAt → setTieBreakMode(), tieBreakInProgress=true
+     tieBreakAt == nil 이고 my == your == threshold → .draw 종료
   3. max >= threshold 이고 2점차 이상 → finalizeSet
 
 finalizeSet(winner:)
@@ -289,7 +289,7 @@ finalizeSet(winner:)
 | 메서드 | 역할 |
 |-------|------|
 | `undo()` | 마지막 포인트 직전의 점수·게임·세트·경기 상태를 복원 |
-| `resetAll(options:)` | 새 경기 시작 시 모든 상태 명시적 초기화. options(noAdRule, gameThreshold)도 갱신 |
+| `resetAll(options:)` | 새 경기 시작 시 모든 상태 명시적 초기화. options(noAdRule, tieBreakAt, gameThreshold)도 갱신 |
 | `makeScoreState()` | 현재 상태를 `ScoreState`로 직렬화. 타이브레이크이면 `myTieBreak`/`yourTieBreak` 사용 |
 | `applyRemoteState(_ state:)` | Watch(driver)에서 받은 `ScoreState`를 덮어씀. mirror(iOS)만 호출 |
 

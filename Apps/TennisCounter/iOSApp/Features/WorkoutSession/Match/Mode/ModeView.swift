@@ -34,11 +34,13 @@ struct ModeView: View {
                     .frame(width: 160)
                 }
 
-                Toggle(String(localized: "mode_no_ad"), isOn: $selectionVM.noAdRule)
-                    .font(.system(size: 15))
-                    .tint(.green)
+                TieBreakPicker(
+                    selection: $selectionVM.tieBreakAt,
+                    choices: selectionVM.tieBreakChoices,
+                    ruleKey: selectionVM.tieBreakRuleKey
+                )
 
-                Toggle(String(localized: "mode_no_tie"), isOn: $selectionVM.noTieRule)
+                Toggle(String(localized: "mode_no_ad"), isOn: $selectionVM.noAdRule)
                     .font(.system(size: 15))
                     .tint(.green)
 

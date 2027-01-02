@@ -139,9 +139,8 @@ class Score: ObservableObject {
 
     private func addTieBreakPoint(_ side: PlayerSide) -> PlayerSide? {
         if side == .me { myTieBreak += 1 } else { yourTieBreak += 1 }
-        let diff = abs(myTieBreak - yourTieBreak)
-        if myTieBreak >= tieBreakTarget, diff >= 2 { return .me }
-        if yourTieBreak >= tieBreakTarget, diff >= 2 { return .opponent }
+        if myTieBreak >= tieBreakTarget, myTieBreak - yourTieBreak >= 2 { return .me }
+        if yourTieBreak >= tieBreakTarget, yourTieBreak - myTieBreak >= 2 { return .opponent }
         return nil
     }
 
