@@ -3,6 +3,8 @@ import SwiftUI
 struct ModeView: View {
     /// 고른 경기를 시작한다. 시작했으면 true — 그때만 마지막 설정으로 기억한다.
     let onStart: (MatchOptions) -> Bool
+    /// 저장한 경기 시트를 열고 닫을 때 알린다.
+    let onSheetChange: (Bool) -> Void
     @StateObject private var selectionVM = ModeViewModel()
     @State private var sheet: Sheet?
 
@@ -48,7 +50,9 @@ struct ModeView: View {
                 if new > old { proxy.scrollTo(top, anchor: .top) }
             }
         }
-        .sheet(item: $sheet) { savedMatchesSheet($0) }
+        .sheet(item: $sheet, onDismiss: { onSheetChange(false) }, content: { savedMatchesSheet($0) })
+        .onChange(of: sheet) { if sheet != nil { onSheetChange(true) } }
+        .onAppear { onSheetChange(sheet != nil) }
     }
 
     private var startButtons: some View {

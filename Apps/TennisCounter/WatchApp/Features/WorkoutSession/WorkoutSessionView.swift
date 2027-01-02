@@ -10,6 +10,7 @@ struct WorkoutSessionView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 1
     @State private var hasAppeared = false
+    @State private var isSavedMatchSheetOpen = false
 
     init(remoteSession: SessionStartMessage? = nil) {
         self.remoteSession = remoteSession
@@ -47,8 +48,15 @@ struct WorkoutSessionView: View {
         }
     }
 
+    /// 고르는 화면에서 저장한 경기 시트가 열려 있으면 닫힐 때까지 미룬다. 시트가 두 겹일 때 띄우면 안내가 보이지 않고 사라진다.
     private var noticeBinding: Binding<WorkoutRecordingNotice?> {
-        Binding(get: { viewModel.recordingNotice }, set: { if $0 == nil { viewModel.recording.dismissNotice() } })
+        Binding(
+            get: {
+                if case .modeSelection = viewModel.phase, isSavedMatchSheetOpen { return nil }
+                return viewModel.recordingNotice
+            },
+            set: { if $0 == nil { viewModel.recording.dismissNotice() } }
+        )
     }
 
     @ViewBuilder
@@ -134,7 +142,10 @@ struct WorkoutSessionView: View {
     private var centerView: some View {
         switch viewModel.phase {
         case .modeSelection:
-            ModeView(onStart: { viewModel.startSelectedMatch(options: $0) })
+            ModeView(
+                onStart: { viewModel.startSelectedMatch(options: $0) },
+                onSheetChange: { isSavedMatchSheetOpen = $0 }
+            )
         case .playing:
             ScoreView(
                 viewModel: viewModel.scoreVM,
