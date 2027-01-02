@@ -8,22 +8,7 @@ struct TieBreakRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(String(localized: "mode_tie"))
-                    .font(.system(size: 14))
-                Spacer()
-                Button(action: onNext) {
-                    Text(title)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: 60, height: 32)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "mode_tie"))
-                .accessibilityValue(title)
-            }
+            OptionRow(title: String(localized: "mode_tie"), value: title, onNext: onNext)
 
             Text(LocalizedStringKey(ruleKey))
                 .font(.system(size: 11))

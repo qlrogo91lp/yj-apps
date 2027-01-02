@@ -1,5 +1,6 @@
 import Foundation
 
+/// 경기 고르는 화면의 값. 마지막 설정과 저장한 경기를 화면 없이도 읽을 수 있다.
 class ModeViewModel: ObservableObject {
     @Published var selectedMode: MatchFormat {
         didSet { defaults.set(selectedMode.rawValue, forKey: "lastSelectedMode") }
@@ -35,17 +36,20 @@ class ModeViewModel: ObservableObject {
         TieBreakPreference.ruleKey(tieBreakAt: tieBreakAt, gameThreshold: gameThreshold)
     }
 
+    /// 저장한 경기. 먼저 저장한 것이 앞이다.
+    @Published private(set) var savedMatches: [SavedMatch]
+
     private let defaults: UserDefaults
+    private let store: SavedMatchStore
 
     var options: MatchOptions {
-        MatchOptions(
-            mode: selectedMode, noAdRule: noAdRule, tieBreakAt: tieBreakAt,
-            gameThreshold: gameThreshold, matchTieBreak: matchTieBreak
-        )
+        options(for: selectedMode)
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        store = SavedMatchStore(defaults: defaults)
+        savedMatches = store.matches
         selectedMode = MatchFormat(rawValue: defaults.string(forKey: "lastSelectedMode") ?? "") ?? .oneSet
         noAdRule = defaults.object(forKey: "lastNoAdRule") as? Bool ?? true
         tieBreak = TieBreakPreference(defaults: defaults)
@@ -53,10 +57,50 @@ class ModeViewModel: ObservableObject {
         matchTieBreak = defaults.object(forKey: "lastMatchTieBreak") as? Bool ?? false
     }
 
-    /// 누를 때마다 다음 값으로 넘어간다 (6게임이면 없음 → 5:5 → 6:6).
     func selectNextTieBreak() {
-        let choices = tieBreakChoices
-        let next = ((choices.firstIndex(of: tieBreakAt) ?? 0) + 1) % choices.count
-        tieBreakAt = choices[next]
+        tieBreak.selectNext(gameThreshold: gameThreshold)
+    }
+
+    /// "1 세트 경기"·"3세트 경기"를 눌렀을 때의 설정. 나머지는 지금 골라 둔 값이다.
+    func options(for mode: MatchFormat) -> MatchOptions {
+        MatchOptions(
+            mode: mode, noAdRule: noAdRule, tieBreakAt: tieBreakAt,
+            gameThreshold: gameThreshold, matchTieBreak: matchTieBreak
+        )
+    }
+
+    /// 저장한 경기를 시작할 설정. nil 이거나 이미 지운 경기면 마지막 설정이다.
+    /// 읽기만 한다 — 시작한 뒤 `remember(_:)` 를 불러야 마지막 설정이 된다.
+    func options(savedMatchId id: UUID?) -> MatchOptions {
+        guard let id, let saved = store.match(id: id)?.options else { return options }
+        // 1세트에서는 매치 타이브레이크를 쓰지 않는다. 손으로 "1 세트 경기"를 누를 때처럼 지금 값을 둔다.
+        guard saved.mode == .oneSet else { return saved }
+        return MatchOptions(
+            mode: saved.mode, noAdRule: saved.noAdRule, tieBreakAt: saved.tieBreakAt,
+            gameThreshold: saved.gameThreshold, matchTieBreak: matchTieBreak
+        )
+    }
+
+    /// 시작한 경기를 마지막 설정으로 기억한다. 달라진 값만 적는다.
+    func remember(_ started: MatchOptions) {
+        selectedMode = started.mode
+        if noAdRule != started.noAdRule { noAdRule = started.noAdRule }
+        if gameThreshold != started.gameThreshold { gameThreshold = started.gameThreshold }
+        if tieBreakAt != started.tieBreakAt { tieBreakAt = started.tieBreakAt }
+        if matchTieBreak != started.matchTieBreak { matchTieBreak = started.matchTieBreak }
+    }
+
+    /// 새로 저장하거나(`editing` 이 nil) 저장한 경기를 고친다.
+    /// - Returns: 저장했으면 true. 이미 있는 설정이거나 자리가 없으면 false.
+    @discardableResult
+    func save(_ options: MatchOptions, editing id: UUID?) -> Bool {
+        defer { savedMatches = store.matches }
+        if let id { return store.update(id: id, options: options) }
+        return store.add(options) != nil
+    }
+
+    func deleteMatch(id: UUID) {
+        store.remove(id: id)
+        savedMatches = store.matches
     }
 }

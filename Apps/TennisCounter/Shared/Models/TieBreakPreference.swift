@@ -14,6 +14,12 @@ struct TieBreakPreference: Equatable {
         atFive = defaults.bool(forKey: Self.atFiveKey)
     }
 
+    /// 이미 정해진 규칙에서 시작한다 (저장한 경기를 고칠 때).
+    init(tieBreakAt: Int?, gameThreshold: Int) {
+        noTie = tieBreakAt == nil
+        atFive = gameThreshold == 6 && tieBreakAt == 5
+    }
+
     func save(to defaults: UserDefaults) {
         defaults.set(noTie, forKey: Self.noTieKey)
         defaults.set(atFive, forKey: Self.atFiveKey)
@@ -27,6 +33,13 @@ struct TieBreakPreference: Equatable {
     mutating func select(_ tieBreakAt: Int?, gameThreshold: Int) {
         noTie = tieBreakAt == nil
         if gameThreshold == 6 { atFive = tieBreakAt == 5 }
+    }
+
+    /// 누를 때마다 다음 값으로 넘어간다 (6게임이면 없음 → 5:5 → 6:6).
+    mutating func selectNext(gameThreshold: Int) {
+        let choices = Self.choices(gameThreshold: gameThreshold)
+        let next = ((choices.firstIndex(of: tieBreakAt(gameThreshold: gameThreshold)) ?? 0) + 1) % choices.count
+        select(choices[next], gameThreshold: gameThreshold)
     }
 
     /// 고를 수 있는 값. nil 은 타이 없음이다.
