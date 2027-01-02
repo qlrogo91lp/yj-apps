@@ -413,6 +413,15 @@ private extension WorkoutSessionViewModel {
 }
 
 extension WorkoutSessionViewModel {
+    /// 경기 고르는 화면에서 고른 경기를 시작한다. 빠르게 두 번 눌러도 경기는 하나만 시작한다.
+    /// - Returns: 시작했으면 true. 고르는 화면이 아니면 아무 일도 하지 않고 false.
+    @discardableResult
+    func startSelectedMatch(options: MatchOptions) -> Bool {
+        guard case .modeSelection = phase else { return false }
+        startMatch(options: options)
+        return true
+    }
+
     func broadcastMetrics() {
         let message = makeMetricsMessage()
         lastMetrics = message.metrics
