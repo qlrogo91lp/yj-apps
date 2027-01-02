@@ -133,4 +133,36 @@ struct TennisWorkoutImportTests {
         try fixture.matches.restore(id: deletedID, from: UUID(), metrics: segment)
         #expect(try fixture.newContext().fetch(FetchDescriptor<MatchHealthRecord>()).isEmpty)
     }
+
+    /// 도중에 멈췄다 다시 시작하면 건강 앱에 운동이 둘 생긴다. 세션 레코드 하나가 둘을 합친 값이라
+    /// 앞 구간이 따로 보이면 시간과 칼로리가 두 번 세진다. 동기화가 먼저 온 경우도 같다.
+    @Test(arguments: [true, false]) func earlierPartOfRestartedWorkoutIsNotShownSeparately(importedFirst: Bool) throws {
+        let fixture = try TestPersistence.make()
+        let part = workout()
+        if importedFirst { try fixture.sessions.importWorkouts([part], matches: []) }
+
+        let merged = WorkoutSessionRecord()
+        merged.workoutSessionId = UUID()
+        merged.healthKitUUID = UUID()
+        merged.activeCalories = 200
+        try fixture.sessions.upsert(merged, hiding: [part.uuid])
+        try fixture.sessions.importWorkouts([part], matches: [])
+
+        #expect(try fixture.sessions.fetchAll().map(\.activeCalories) == [200])
+    }
+
+    /// 앞 구간을 숨길 때 지우는 것은 건강 앱에서 가져온 사본뿐이다. 워치가 보낸 세션 기록은 남는다.
+    @Test func hidingEarlierPartKeepsRecordedSession() throws {
+        let fixture = try TestPersistence.make(), uuid = UUID()
+        let recorded = WorkoutSessionRecord()
+        recorded.workoutSessionId = UUID()
+        recorded.healthKitUUID = uuid
+        try fixture.sessions.upsert(recorded)
+
+        let merged = WorkoutSessionRecord()
+        merged.workoutSessionId = UUID()
+        try fixture.sessions.upsert(merged, hiding: [uuid])
+
+        #expect(try fixture.sessions.fetchAll().count == 2)
+    }
 }

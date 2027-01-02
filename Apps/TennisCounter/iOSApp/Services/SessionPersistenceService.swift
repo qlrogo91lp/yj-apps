@@ -27,14 +27,20 @@ final class SessionPersistenceService {
         return try context.fetch(descriptor).first
     }
 
-    func upsert(_ record: WorkoutSessionRecord) throws {
+    /// - Parameter merged: 이 레코드가 값을 이미 합친 앞 구간들. 따로 보이지 않게 숨긴다.
+    ///   한 번에 저장해야 앞 구간만 사라지고 합친 레코드는 없는 상태가 남지 않는다.
+    func upsert(_ record: WorkoutSessionRecord, hiding merged: [UUID] = []) throws {
         guard let context else { throw PersistenceError.notConfigured }
         do {
+            try hide(merged, mergedInto: record.workoutSessionId, in: context)
             let byID = try fetchAll().filter { old in
                 (record.workoutSessionId != nil && old.workoutSessionId == record.workoutSessionId)
                     || (record.healthKitUUID != nil && old.healthKitUUID == record.healthKitUUID)
             }
-            if let uuid = record.healthKitUUID, try isHidden(uuid) { return }
+            if let uuid = record.healthKitUUID, try isHidden(uuid) {
+                if context.hasChanges { try context.save() }
+                return
+            }
             for old in byID {
                 record.healthKitUUID = record.healthKitUUID ?? old.healthKitUUID
                 record.elapsedSeconds = record.elapsedSeconds ?? old.elapsedSeconds
@@ -103,6 +109,24 @@ final class SessionPersistenceService {
             record.restoredHeart = nil
             record.restoredFrom = nil
         }
+    }
+
+    /// 이어 붙인 세션 레코드가 이미 값을 담은 건강 앱 운동을 따로 보이지 않게 한다. 저장은 부르는 쪽이 한다.
+    /// 종료 메시지보다 건강 앱 동기화가 빨랐다면 이미 가져온 레코드도 지운다.
+    private func hide(_ uuids: [UUID], mergedInto sessionID: UUID?, in context: ModelContext) throws {
+        guard !uuids.isEmpty else { return }
+        for record in try fetchAll() where record.isHealthKitImport && record.healthKitUUID.map(uuids.contains) == true {
+            context.delete(record)
+        }
+        for uuid in uuids where try !isHidden(uuid) {
+            context.insert(HiddenTennisWorkout(uuid: uuid, mergedInto: sessionID))
+        }
+    }
+
+    /// 이 세션에 합쳐져 따로 보이지 않는 건강 앱 운동.
+    func mergedWorkouts(into sessionID: UUID) throws -> [UUID] {
+        guard let context else { return [] }
+        return try context.fetch(FetchDescriptor<HiddenTennisWorkout>(predicate: #Predicate { $0.mergedInto == sessionID })).map(\.uuid)
     }
 
     private func isHidden(_ uuid: UUID) throws -> Bool {

@@ -776,6 +776,7 @@ struct WorkoutSessionViewModelTests {
 
     @Test @MainActor func matchEndMessageCarriesMatchIntervalAndCumulativeMetrics() {
         let vm = WorkoutSessionViewModel()
+        vm.healthKit.setCollectionStateForTesting(.collecting)
         vm.healthKit.setLiveMetricsForTesting(calories: 350, basalCalories: 70, elapsedSeconds: 600)
         vm.startMatch(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false))
 
@@ -978,21 +979,242 @@ struct WorkoutSessionViewModelTests {
         #expect(vm.currentSession()?.elapsedAtEnd == 500)
     }
 
-    @Test @MainActor func totalElapsedSeconds_readsFrozenDisplay_ignoresTick() {
-        let healthKit = WorkoutSessionService(configuration: .tennis)
-        healthKit.setLiveMetricsForTesting(elapsedSeconds: 7)
-        healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(
-            referenceDate: Date(timeIntervalSince1970: 0),
-            pausedAt: Date(timeIntervalSince1970: 1800)
-        ))
+    // MARK: - 운동 기록이 꺼진 경기
 
-        #expect(WorkoutSessionViewModel.totalElapsedSeconds(from: healthKit) == 1800)
+    @MainActor private func makeRecordingVM(_ fake: FakeRecordingAccess) throws -> WorkoutSessionViewModel {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        return WorkoutSessionViewModel(
+            healthKit: fake.healthKit,
+            recording: WorkoutRecording(healthKit: fake.healthKit, access: fake.access,
+                                        noticeStore: RecordingOffNoticeStore(defaults: defaults))
+        )
     }
 
-    @Test @MainActor func totalElapsedSeconds_nilWhenNoDisplay_fallsBackToResultDuration() {
-        let healthKit = WorkoutSessionService(configuration: .tennis)
+    /// 폰에서 시작한 경기는 워치 첫 화면을 건너뛴다. 권한 창이 끝나기 전에 경기가 먼저 시작돼도 안내가 나와야 한다.
+    @Test(arguments: [true, false])
+    @MainActor func recordingOffIsAnnouncedAndScoreStillCounts(isRemote: Bool) async throws {
+        let vm = try makeRecordingVM(FakeRecordingAccess(isAuthorized: false, outcome: .fails))
+        vm.startWorkout()
+        vm.startMatch(options: oneSet, sessionId: UUID(), isRemote: isRemote)
+        try await Task.sleep(for: .milliseconds(80))
 
-        #expect(WorkoutSessionViewModel.totalElapsedSeconds(from: healthKit) == nil)
+        #expect(vm.recordingState == .permissionOff)
+        #expect(vm.recordingNotice == .permissionOff)
+        guard case .playing = vm.phase else {
+            Issue.record("권한이 없어도 경기는 진행되어야 함")
+            return
+        }
+    }
+
+    @Test @MainActor func scoreOnlyMatchHasTimeAndNoCalories() async throws {
+        let fake = FakeRecordingAccess(isAuthorized: false, outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        let reference = Date().addingTimeInterval(-600.5)
+        fake.healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(referenceDate: reference))
+
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+
+        let session = try #require(vm.currentSession())
+        #expect((600 ... Int(Date().timeIntervalSince(reference))).contains(session.elapsedAtEnd ?? 0))
+        #expect(session.kcalAtEnd == nil)
+        #expect(session.totalKcalAtEnd == nil)
+        #expect(MatchEndMessage(session: session).calories == nil)
+    }
+
+    @Test @MainActor func recordedMatchWithZeroCaloriesKeepsZero() async throws {
+        let vm = try makeRecordingVM(FakeRecordingAccess())
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == 0)
+    }
+
+    /// 앞 경기를 쟀더라도 기록이 멈춘 뒤에 시작한 경기는 점수만 센 경기다. 0 이 아니라 비어 있어야 한다.
+    @Test @MainActor func matchStartedAfterInterruptionHasNoCalories() async throws {
+        let fake = FakeRecordingAccess()
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        fake.healthKit.setLiveMetricsForTesting(calories: 30)
+        fake.healthKit.setCollectionStateForTesting(.interrupted)
+        try await Task.sleep(for: .milliseconds(80))
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == 30)
+
+        vm.startMatch(options: oneSet)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == nil)
+
+        vm.startMatch(options: oneSet)
+        vm.recording.retry()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == 30)
+    }
+
+    /// 다른 운동에 밀려 멈췄다고 알린 뒤에도 워치가 값을 계속 주는 때가 있다. 실제로 늘었으면 버리지 않는다.
+    @Test @MainActor func matchAfterInterruptionKeepsCaloriesThatKeepComing() async throws {
+        let fake = FakeRecordingAccess()
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        fake.healthKit.setLiveMetricsForTesting(calories: 30)
+        fake.healthKit.setCollectionStateForTesting(.interrupted)
+        try await Task.sleep(for: .milliseconds(80))
+
+        vm.startMatch(options: oneSet)
+        fake.healthKit.setLiveMetricsForTesting(calories: 42)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == 42)
+    }
+
+    /// 경기 사이에 권한을 끄면 수집 상태는 그대로여도 재지 못한다.
+    @Test @MainActor func matchStartedAfterPermissionTurnedOffHasNoCalories() async throws {
+        let fake = FakeRecordingAccess()
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        fake.healthKit.setLiveMetricsForTesting(calories: 30)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == 30)
+
+        fake.isAuthorized = false
+        vm.recording.appBecameActive()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(vm.recordingState == .permissionOff)
+
+        vm.startMatch(options: oneSet)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+        #expect(vm.currentSession()?.kcalAtEnd == nil)
+    }
+
+    /// 멈췄다는 알림은 연결이 끊긴 사이에 사라진다. 연결이 돌아오면 다시 알려야 폰이 그 뒤의 경기를 비워 둔다.
+    @Test @MainActor func reconnectingAnnouncesInterruptionAgain() async throws {
+        let fake = FakeRecordingAccess()
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        fake.healthKit.setCollectionStateForTesting(.interrupted)
+        try await Task.sleep(for: .milliseconds(80))
+        fake.healthKit.setLiveMetricsForTesting(calories: 42)
+        #expect(vm.lastMetrics?.activeCalories == 0)
+
+        MatchConnectivity.shared.isWatchReachable = true
+        defer { MatchConnectivity.shared.isWatchReachable = false }
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(vm.lastMetrics?.activeCalories == 42)
+    }
+
+    /// 폰이 받는 메시지에 쟀는지가 실제로 실려야 폰에서 입력한 경기도 0 이 아니라 비어 있다.
+    @Test @MainActor func metricsMessageTellsPhoneWhetherItMeasured() async throws {
+        let off = try makeRecordingVM(FakeRecordingAccess(isAuthorized: false, outcome: .fails))
+        off.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(!off.makeMetricsMessage().isMeasured)
+        #expect(!off.makeMetricsMessage().isMeasuring)
+
+        let fake = FakeRecordingAccess()
+        let on = try makeRecordingVM(fake)
+        on.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(on.makeMetricsMessage().isMeasuring)
+        fake.healthKit.setCollectionStateForTesting(.interrupted)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(on.makeMetricsMessage().isMeasured)
+        #expect(!on.makeMetricsMessage().isMeasuring)
+    }
+
+    /// 시작에 실패한 뒤 폰에서 새 경기를 시작하면 운동도 다시 시도한다. 잘 돌고 있는 운동은 건드리지 않는다.
+    @Test @MainActor func newMatchFromPhoneRetriesFailedWorkout() async throws {
+        let fake = FakeRecordingAccess(outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        let sid = UUID()
+        vm.applyIncomingSessionStartForTest(SessionStartMessage(sessionId: sid, options: oneSet))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(vm.recordingState == .startFailed)
+
+        fake.outcome = .collects
+        vm.applyIncomingSessionStartForTest(SessionStartMessage(sessionId: sid, options: oneSet))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fake.startCount == 2)
+        #expect(vm.recordingState == .recording)
+        #expect(vm.recordingNotice == nil)
+
+        vm.applyIncomingSessionStartForTest(SessionStartMessage(sessionId: sid, options: oneSet))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fake.startCount == 2)
+    }
+
+    /// 다시 연결되면 폰이 같은 경기의 시작을 또 보낸다. 손목을 들 때마다 다시 시도하고 안내로 점수를 가리면 안 된다.
+    @Test @MainActor func reconnectingDoesNotRetryFailedWorkout() async throws {
+        let fake = FakeRecordingAccess(outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        let start = SessionStartMessage(sessionId: UUID(), matchId: UUID(), options: oneSet)
+        vm.applyIncomingSessionStartForTest(start)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(vm.recordingState == .startFailed)
+
+        vm.applyIncomingSessionStartForTest(start)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fake.startCount == 1)
+    }
+
+    /// "점수만 세기"를 고른 뒤에는 폰에서 새 경기를 시작해도 저절로 다시 시도하지 않는다.
+    @Test @MainActor func newMatchDoesNotRetryAfterChoosingScoreOnly() async throws {
+        let fake = FakeRecordingAccess(outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        let sid = UUID()
+        vm.applyIncomingSessionStartForTest(SessionStartMessage(sessionId: sid, matchId: UUID(), options: oneSet))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(vm.recordingNotice == .startFailed)
+        vm.recording.dismissNotice()
+
+        vm.applyIncomingSessionStartForTest(SessionStartMessage(sessionId: sid, matchId: UUID(), options: oneSet))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fake.startCount == 1)
+        #expect(vm.recordingNotice == nil)
+        #expect(vm.recordingState == .startFailed)
+    }
+
+    /// 경기 중에 권한을 켜고 돌아와도 점수와 경기 시간은 이어진다.
+    @Test @MainActor func turningOnMidMatchKeepsScoreAndMatchTime() async throws {
+        let fake = FakeRecordingAccess(isAuthorized: false, outcome: .fails)
+        let vm = try makeRecordingVM(fake)
+        vm.startWorkout()
+        try await Task.sleep(for: .milliseconds(80))
+        vm.startMatch(options: oneSet)
+        vm.scoreVM.addPoint(.me)
+        let reference = Date().addingTimeInterval(-600.5)
+        fake.healthKit.setElapsedDisplayForTesting(WorkoutElapsedDisplay(referenceDate: reference))
+
+        fake.isAuthorized = true
+        fake.outcome = .collects
+        vm.recording.appBecameActive()
+        try await Task.sleep(for: .milliseconds(80))
+        fake.healthKit.setLiveMetricsForTesting(calories: 30)
+        #expect(vm.scoreVM.score.myScore == 15)
+        vm.finishMatch(result: .win, completedSets: [SetScore(my: 6, your: 3)])
+
+        let session = try #require(vm.currentSession())
+        #expect((600 ... Int(Date().timeIntervalSince(reference))).contains(session.elapsedAtEnd ?? 0))
+        #expect(session.kcalAtEnd == 30)
+    }
+
+    @Test @MainActor func beforeFirstPointFollowsTheScoreOnBothSides() {
+        let vm = WorkoutSessionViewModel()
+        vm.startMatch(options: oneSet, isRemote: true)
+        #expect(vm.scoreVM.isBeforeFirstPoint)
+        vm.applyIncomingScoreStateForTest(ScoreState(
+            myScore: 15, yourScore: 0, myGameScore: 0, yourGameScore: 0,
+            mySetScore: 0, yourSetScore: 0, completedSets: [], isTieBreak: false
+        ))
+        #expect(!vm.scoreVM.isBeforeFirstPoint)
     }
 }
 

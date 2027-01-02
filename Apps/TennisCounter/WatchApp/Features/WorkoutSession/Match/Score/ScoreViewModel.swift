@@ -52,6 +52,12 @@ class ScoreViewModel: ObservableObject {
         !snapshots.isEmpty
     }
 
+    /// 아직 한 점도 나지 않은 0:0. 입력을 따라가기만 하는 mirror 에서도 맞게 점수로 판단한다.
+    var isBeforeFirstPoint: Bool {
+        score.myScore == 0 && score.yourScore == 0 && score.myTieBreak == 0 && score.yourTieBreak == 0
+            && myGameScore == 0 && yourGameScore == 0 && completedSets.isEmpty && mySetScore == 0 && yourSetScore == 0
+    }
+
     /// 시작 직후 0:0을 제외하고 세트·게임·현재 포인트까지 모두 같을 때만 무승부로 끝낸다.
     var canFinishAsDraw: Bool {
         matchResult == nil &&

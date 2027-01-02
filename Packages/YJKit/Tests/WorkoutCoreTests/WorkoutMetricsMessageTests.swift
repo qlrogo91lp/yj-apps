@@ -67,4 +67,25 @@ struct WorkoutMetricsMessageTests {
         let dict = WorkoutMetricsMessage(metrics: WorkoutMetrics()).toDictionary()
         #expect(dict["sentAt"] == nil)
     }
+
+    @Test func unmeasuredFlagSurvivesRoundTrip() {
+        let dict = WorkoutMetricsMessage(metrics: WorkoutMetrics(elapsedSeconds: 5), isMeasured: false).toDictionary()
+        #expect(WorkoutMetricsMessage(from: dict)?.isMeasured == false)
+    }
+
+    @Test(arguments: [(true, true), (true, false), (false, false)])
+    func measuringFlagSurvivesRoundTrip(isMeasured: Bool, isMeasuring: Bool) {
+        let dict = WorkoutMetricsMessage(metrics: WorkoutMetrics(), isMeasured: isMeasured, isMeasuring: isMeasuring).toDictionary()
+        #expect(WorkoutMetricsMessage(from: dict)?.isMeasured == isMeasured)
+        #expect(WorkoutMetricsMessage(from: dict)?.isMeasuring == isMeasuring)
+    }
+
+    /// 구버전 워치는 키를 보내지 않는다. 잰 값으로 읽어야 예전 기록이 바뀌지 않는다.
+    @Test func missingMeasuredKeyMeansMeasured() {
+        #expect(WorkoutMetricsMessage(from: ["elapsed": 5.0])?.isMeasured == true)
+    }
+
+    @Test func measuredMessageKeepsLegacyKeys() {
+        #expect(WorkoutMetricsMessage(metrics: WorkoutMetrics()).toDictionary()["isMeasured"] == nil)
+    }
 }

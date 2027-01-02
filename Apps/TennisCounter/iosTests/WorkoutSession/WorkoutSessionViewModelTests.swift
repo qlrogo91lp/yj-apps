@@ -576,6 +576,53 @@ struct WorkoutSessionViewModelTests {
         #expect(match.totalCaloriesBurned == 60)
     }
 
+    /// 워치가 보낸 그대로의 메시지. `isMeasuring` 이 false 면 재다가 멈춘 뒤다.
+    private func watchMetrics(_ calories: Double, isMeasuring: Bool) throws -> WorkoutMetricsMessage {
+        var dict: [String: Any] = ["elapsed": 60.0, "calories": calories, "totalCalories": calories]
+        if !isMeasuring { dict["isMeasuring"] = false }
+        return try #require(WorkoutMetricsMessage(from: dict))
+    }
+
+    /// 운동 도중에 기록이 멈췄다. 멈춘 경기는 그때까지의 값을, 그 뒤에 시작한 경기는 빈 값을 남긴다.
+    @Test @MainActor func phoneDriverLeavesCaloriesEmptyForMatchAfterInterruption() throws {
+        let vm = WorkoutSessionViewModel()
+        let options = MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false)
+        vm.startMatch(options: options)
+        try vm.applyIncomingMetricsForTest(watchMetrics(30, isMeasuring: true))
+        try vm.applyIncomingMetricsForTest(watchMetrics(30, isMeasuring: false))
+        vm.finishMatch(result: .win, completedSets: [(my: 6, your: 3)])
+        #expect(vm.currentSessionForTest?.kcalAtEnd == 30)
+
+        vm.startMatch(options: options)
+        vm.finishMatch(result: .win, completedSets: [(my: 6, your: 3)])
+        #expect(vm.currentSessionForTest?.kcalAtEnd == nil)
+    }
+
+    /// 워치가 멈췄다고 알린 뒤에도 값이 계속 들어와 실제로 늘었으면 버리지 않는다.
+    @Test @MainActor func phoneDriverKeepsCaloriesThatKeepComingAfterInterruption() throws {
+        let vm = WorkoutSessionViewModel()
+        try vm.applyIncomingMetricsForTest(watchMetrics(30, isMeasuring: false))
+        vm.startMatch(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false))
+        try vm.applyIncomingMetricsForTest(watchMetrics(42, isMeasuring: false))
+        vm.finishMatch(result: .win, completedSets: [(my: 6, your: 3)])
+        #expect(vm.currentSessionForTest?.kcalAtEnd == 42)
+    }
+
+    /// 워치가 재지 못했다고 알린 경기는 칼로리가 0 이 아니라 비어 있어야 기록에 "–"로 보인다.
+    @Test(arguments: [(true, 0.0 as Double?), (false, nil)])
+    @MainActor func phoneDriverSavesCaloriesOnlyWhenWatchMeasured(isMeasured: Bool, expected: Double?) throws {
+        let vm = WorkoutSessionViewModel()
+        vm.startMatch(options: MatchOptions(mode: .oneSet, noAdRule: true, noTieRule: false))
+        vm.applyIncomingMetricsForTest(WorkoutMetricsMessage(metrics: WorkoutMetrics(elapsedSeconds: 60), isMeasured: isMeasured))
+
+        vm.finishMatch(result: .win, completedSets: [(my: 6, your: 3)])
+
+        let match = try vm.buildMatchForTest(#require(vm.currentSessionForTest))
+        #expect(match.caloriesBurned == expected)
+        #expect(match.totalCaloriesBurned == expected)
+        #expect(match.workoutCaloriesBurned == expected)
+    }
+
     /// 경기 시작 시점의 누적값이 기준선으로 잡혀야 한다.
     @Test @MainActor func startMatchCapturesCalorieBaseline() throws {
         let vm = WorkoutSessionViewModel()

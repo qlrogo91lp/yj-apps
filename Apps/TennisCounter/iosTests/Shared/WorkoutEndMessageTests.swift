@@ -1,6 +1,7 @@
 import Foundation
 @testable import TennisCounter
 import Testing
+import WorkoutCore
 
 struct WorkoutEndMessageTests {
     @Test func roundTripWithFinalValues() throws {
@@ -36,5 +37,30 @@ struct WorkoutEndMessageTests {
         #expect(decoded.sessionId == sessionId)
         #expect(decoded.elapsedSeconds == nil)
         #expect(decoded.averageHeartRate == nil)
+    }
+
+    // MARK: - 점수만 센 운동
+
+    @Test func unmeasuredWorkoutKeepsTimeAndDropsMeasurements() {
+        let result = WorkoutResult(durationSeconds: 900, caloriesBurned: 0, averageHeartRate: 80, endedAt: Date())
+        let message = MatchConnectivity.workoutEndMessage(sessionId: UUID(), result: result, startedAt: nil,
+                                                          totalElapsedSeconds: 850, isMeasured: false)
+        #expect(message.elapsedSeconds == 850)
+        #expect(message.activeCalories == nil)
+        #expect(message.totalCalories == nil)
+        #expect(message.averageHeartRate == nil)
+    }
+
+    @Test func measuredZeroCaloriesStayZero() {
+        let result = WorkoutResult(durationSeconds: 5, caloriesBurned: 0, averageHeartRate: nil)
+        let message = MatchConnectivity.workoutEndMessage(sessionId: UUID(), result: result, startedAt: nil)
+        #expect(message.activeCalories == 0)
+    }
+
+    @Test func otherWorkoutUUIDsRoundTrip() throws {
+        let other = UUID()
+        let message = WorkoutEndMessage(sessionId: UUID(), elapsedSeconds: 10, otherHealthKitUUIDs: [other])
+        #expect(try #require(WorkoutEndMessage(from: message.toDictionary())).otherHealthKitUUIDs == [other])
+        #expect(WorkoutEndMessage(sessionId: UUID()).toDictionary()["otherHealthKitUUIDs"] == nil)
     }
 }

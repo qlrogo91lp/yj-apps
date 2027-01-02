@@ -133,7 +133,8 @@ struct MatchEndMessage: ConnectivityMessage {
     let startedAt: Date
     let endedAt: Date
     let durationSeconds: Int
-    let calories: Double
+    /// nil 이면 워치가 재지 못했다(점수만 센 경기). 정말 0 이면 0 이다.
+    let calories: Double?
     /// 활동 + 휴식. 구버전 워치 페이로드에는 없으므로 optional.
     let totalCalories: Double?
     let averageHeartRate: Double?
@@ -154,7 +155,7 @@ struct MatchEndMessage: ConnectivityMessage {
             startedAt: session.startedAt,
             endedAt: session.endedAt ?? Date(),
             durationSeconds: Swift.max(0, (session.elapsedAtEnd ?? session.elapsedAtStart) - session.elapsedAtStart),
-            calories: (session.kcalAtEnd ?? 0) - session.kcalAtStart,
+            calories: session.kcalAtEnd.map { $0 - session.kcalAtStart },
             averageHeartRate: session.averageHeartRate,
             mode: session.options.mode.rawValue,
             noAdRule: session.options.noAdRule,
@@ -178,7 +179,7 @@ struct MatchEndMessage: ConnectivityMessage {
             workoutSessionId: sessionId,
             options: options,
             startedAt: startedAt,
-            kcalAtStart: kcal - calories,
+            kcalAtStart: (kcal ?? 0) - (calories ?? 0),
             totalKcalAtStart: (totalKcal ?? 0) - (totalCalories ?? 0),
             elapsedAtStart: elapsed - durationSeconds
         )
@@ -212,10 +213,10 @@ struct MatchEndMessage: ConnectivityMessage {
             "startedAt": startedAt.timeIntervalSince1970,
             "endedAt": endedAt.timeIntervalSince1970,
             "durationSeconds": durationSeconds,
-            "calories": calories,
             "mode": mode,
             "noAdRule": noAdRule,
         ]
+        if let calories { dict["calories"] = calories }
         if let total = totalCalories { dict["totalCalories"] = total }
         if let hr = averageHeartRate { dict["heartRate"] = hr }
         if let matchId { dict["matchId"] = matchId.uuidString }
@@ -240,7 +241,7 @@ struct MatchEndMessage: ConnectivityMessage {
         startedAt = Date(timeIntervalSince1970: startTs)
         endedAt = Date(timeIntervalSince1970: endTs)
         durationSeconds = dict["durationSeconds"] as? Int ?? Int(endTs - startTs)
-        calories = dict["calories"] as? Double ?? 0
+        calories = dict["calories"] as? Double
         totalCalories = dict["totalCalories"] as? Double
         averageHeartRate = dict["heartRate"] as? Double
         self.mode = mode
@@ -252,7 +253,7 @@ struct MatchEndMessage: ConnectivityMessage {
     }
 
     init(sessionId: UUID, result: String, completedSets: [[Int]], startedAt: Date,
-         endedAt: Date, durationSeconds: Int, calories: Double, averageHeartRate: Double?,
+         endedAt: Date, durationSeconds: Int, calories: Double?, averageHeartRate: Double?,
          mode: String, noAdRule: Bool, totalCalories: Double? = nil,
          matchId: UUID? = nil, workoutElapsedSeconds: Int? = nil,
          workoutCalories: Double? = nil, workoutTotalCalories: Double? = nil)
@@ -346,6 +347,8 @@ struct WorkoutEndMessage: ConnectivityMessage {
     let totalCalories: Double?
     let averageHeartRate: Double?
     let healthKitUUID: UUID?
+    /// 도중에 멈췄다 다시 시작했을 때, `healthKitUUID` 말고 건강 앱에 따로 저장된 같은 운동의 구간들.
+    let otherHealthKitUUIDs: [UUID]
 
     init(sessionId: UUID,
          startedAt: Date? = nil,
@@ -354,7 +357,8 @@ struct WorkoutEndMessage: ConnectivityMessage {
          activeCalories: Double? = nil,
          totalCalories: Double? = nil,
          averageHeartRate: Double? = nil,
-         healthKitUUID: UUID? = nil)
+         healthKitUUID: UUID? = nil,
+         otherHealthKitUUIDs: [UUID] = [])
     {
         self.sessionId = sessionId
         self.startedAt = startedAt
@@ -364,6 +368,7 @@ struct WorkoutEndMessage: ConnectivityMessage {
         self.totalCalories = totalCalories
         self.averageHeartRate = averageHeartRate
         self.healthKitUUID = healthKitUUID
+        self.otherHealthKitUUIDs = otherHealthKitUUIDs
     }
 
     init?(from dictionary: [String: Any]) {
@@ -377,6 +382,7 @@ struct WorkoutEndMessage: ConnectivityMessage {
         totalCalories = dictionary["totalCalories"] as? Double
         averageHeartRate = dictionary["averageHeartRate"] as? Double
         healthKitUUID = (dictionary["healthKitUUID"] as? String).flatMap(UUID.init(uuidString:))
+        otherHealthKitUUIDs = (dictionary["otherHealthKitUUIDs"] as? [String] ?? []).compactMap(UUID.init(uuidString:))
     }
 
     func toDictionary() -> [String: Any] {
@@ -388,6 +394,7 @@ struct WorkoutEndMessage: ConnectivityMessage {
         if let totalCalories { dictionary["totalCalories"] = totalCalories }
         if let averageHeartRate { dictionary["averageHeartRate"] = averageHeartRate }
         if let healthKitUUID { dictionary["healthKitUUID"] = healthKitUUID.uuidString }
+        if !otherHealthKitUUIDs.isEmpty { dictionary["otherHealthKitUUIDs"] = otherHealthKitUUIDs.map(\.uuidString) }
         return dictionary
     }
 }

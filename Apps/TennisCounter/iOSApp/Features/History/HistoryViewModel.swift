@@ -144,7 +144,9 @@ final class HistoryViewModel: ObservableObject {
     /// 반영되지만 배열은 자동으로 갱신되지 않으므로 직접 지운다.
     @discardableResult
     func delete(_ session: MatchSessionGroup) -> Task<Void, Never>? {
-        let healthKitUUID = session.record?.healthKitUUID
+        // 도중에 다시 시작한 운동은 건강 앱에 여러 개로 남아 있다. 합쳐서 숨긴 앞 구간까지 함께 지운다.
+        let merged = (try? sessionStore.mergedWorkouts(into: session.id)) ?? []
+        let healthKitUUIDs = [session.record?.healthKitUUID].compactMap(\.self) + merged
         let matches = matchesToDelete(for: session)
         let matchIds = Set(matches.map(\.id))
 
@@ -159,9 +161,9 @@ final class HistoryViewModel: ObservableObject {
         calendarSourceMatches?.removeAll { matchIds.contains($0.id) }
         rebuildSessions()
 
-        guard let healthKitUUID else { return nil }
+        guard !healthKitUUIDs.isEmpty else { return nil }
         return Task { @MainActor in
-            let outcome = await workoutDeleter.deleteWorkouts(uuids: [healthKitUUID])
+            let outcome = await workoutDeleter.deleteWorkouts(uuids: healthKitUUIDs)
             switch outcome {
             case .notAuthorized, .failed:
                 deletionFailure = outcome

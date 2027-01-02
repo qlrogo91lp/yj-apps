@@ -136,7 +136,9 @@ WatchApp/
 │   └── MatchSaveOutbox.swift  # 경기 저장 보관함 — 폰 ACK(matchId)를 받을 때까지 UserDefaults 에 두고 활성화·연결 복귀 때 재전송
 └── Features/
     ├── Home/
-    │   └── HomeView.swift           # 워치 홈 화면 — Workout 진입 버튼
+    │   ├── HomeView.swift           # 워치 홈 화면 — Workout 진입 버튼
+    │   └── Components/
+    │       └── PermissionHint.swift # 건강 권한을 묻기 전에만 보이는 두 줄 안내
     └── WorkoutSession/
         │  # 컨테이너 Feature: 3-탭 TabView [WorkoutControlsView | Match | WorkoutMetricsView]
         │  # 좌우 두 탭 화면은 YJKit WorkoutUI가 소유 — 앱에 워크아웃 UI를 두지 않는다
@@ -144,6 +146,14 @@ WatchApp/
         ├── WorkoutSessionView.swift      # 좌우 스와이프로 3개 탭 전환
         ├── WorkoutSessionViewModel.swift # MatchPhase 상태 + HealthKit 연동. 폰의 pause 명령 수신 → HKWorkoutSession 제어, 워크아웃 누적 메트릭을 앵커로 브로드캐스트
         ├── WorkoutConfiguration+Tennis.swift # 테니스 종목 설정 (YJKit WorkoutConfiguration 주입값)
+        ├── Recording/                   # 운동 기록이 안 될 때 (건강 권한 꺼짐 · 시작 실패 · 도중 멈춤)
+        │   ├── WorkoutRecording.swift       # 권한·기록 상태·안내, 기록 없이도 흐르는 시계. 다시 시작하면 앞 구간의 시간·칼로리를 더한다
+        │   ├── WorkoutRecordingState.swift  # 상태와 안내 종류
+        │   ├── RecordingOffNoticeStore.swift # 권한 안내를 한 번만 띄우는 기억
+        │   ├── RecordingHowToView.swift     # 워치 설정에서 켜는 방법
+        │   ├── RecordingOffMetricsView.swift # 옆 운동 화면 — 0 과 -- 대신 까닭
+        │   └── Components/
+        │       └── RecordingNotice.swift    # 권한 꺼짐·시작 실패 안내
         └── Match/                       # 경기 흐름 — 모드 선택 → 점수 입력 → 결과
             ├── Mode/                        # 포맷 선택 화면
             │   ├── ModeView.swift
@@ -158,6 +168,7 @@ WatchApp/
             │       ├── GameScores.swift
             │       ├── SetScores.swift
             │       ├── PlayerPointButton.swift
+            │       ├── RecordingOffBadge.swift
             │       └── UndoButton.swift
             └── Result/                      # 경기 결과 화면
                 ├── MatchResultView.swift
@@ -183,6 +194,7 @@ TennisLiveActivity/
 - **Score** (`ObservableObject`): point state (`scoreArr = [0, 15, 30, 40, 50]`), 복원용 `Score.Snapshot` 왕복 API 제공. undo 스택은 `ScoreViewModel`이 소유한다 (경기 전체 되돌리기). iOS/Watch 타겟 공유.
 - **ScoreViewModel**: `Score` 인스턴스를 소유, 게임/세트 레벨 로직 담당. iOS·Watch 모두 `WorkoutSession/Match/Score/ScoreViewModel.swift`에 위치.
 - **ScoreView**: `ScoreViewModel`을 바인딩. 경기 종료 시 `MatchResultView`로 전환.
+- **WorkoutRecording** (워치): 운동의 시간·칼로리는 `healthKit` 이 아니라 여기서 읽는다. 기록이 꺼져 있어도 시간은 흐르고, `isMeasured` 가 false 면 칼로리·심박은 0 이 아니라 nil 로 보내 폰 기록에 "–"로 보인다. 운동을 시작하는 곳이 늘어도 `start()` 만 부르면 같은 안내가 나온다.
 - **Shared/Persistence/**: SwiftData `@Model` 클래스. `MatchPersistenceService`를 통해서만 접근.
 - **Roadmap**: Phase 1-A (SwiftData + WatchConnectivity) 구현 완료. Phase 1-B에서 HealthKit + Live Activity. Phase 2에서 Firebase 멀티 모드 + StoreKit 2.
 
@@ -255,6 +267,9 @@ watchosTests/
 │   └── MatchSaveOutboxTests.swift       # WatchApp/Services/ 대응
 └── WorkoutSession/
     ├── WorkoutSessionViewModelTests.swift  # WatchApp/Features/WorkoutSession/ 대응
+    ├── Recording/
+    │   ├── WorkoutRecordingStateTests.swift
+    │   └── WorkoutRecordingTests.swift
     └── Match/
         ├── ScoreViewModelTests.swift    # WatchApp/Features/WorkoutSession/Match/Score/ 대응
         ├── ScoreViewModelHapticsTests.swift

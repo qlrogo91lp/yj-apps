@@ -6,6 +6,8 @@ struct ScoreView: View {
     @ObservedObject var viewModel: ScoreViewModel
     /// 점수 입력·undo·매치 중단 권한. mirror 는 false — 화면만 따라간다.
     let isDriver: Bool
+    /// 건강 권한이 꺼져 있다. 워치가 입력하는 경기에서 첫 점수 전까지만 알린다.
+    let isRecordingOff: Bool
     let onExit: () -> Void
     @State private var showExitConfirm = false
     /// 크라운이 딸깍 걸릴 때마다 1 씩 바뀌는 값. 절대값에는 의미가 없다 — 변화량만 본다.
@@ -16,9 +18,10 @@ struct ScoreView: View {
     /// 화면이 보일 때마다 직접 잡는다. 잃으면 크라운이 에러 없이 조용히 죽는다.
     @FocusState private var isCrownFocused: Bool
 
-    init(viewModel: ScoreViewModel, isDriver: Bool, onExit: @escaping () -> Void) {
+    init(viewModel: ScoreViewModel, isDriver: Bool, isRecordingOff: Bool = false, onExit: @escaping () -> Void) {
         self.viewModel = viewModel
         self.isDriver = isDriver
+        self.isRecordingOff = isRecordingOff
         self.onExit = onExit
     }
 
@@ -60,8 +63,12 @@ struct ScoreView: View {
                 .padding(.top, isSmall ? 24 : 40)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .overlay(alignment: .bottom) {
+                    // 눌러도 반응이 없는 까닭이 먼저다. 기록이 꺼진 것은 옆 화면에서도 보인다.
                     if !isDriver {
                         MirrorBadge()
+                            .padding(.bottom, isSmall ? 20 : 25)
+                    } else if isRecordingOff, viewModel.isBeforeFirstPoint {
+                        RecordingOffBadge()
                             .padding(.bottom, isSmall ? 20 : 25)
                     } else {
                         UndoButton(isEnabled: viewModel.canUndo) { viewModel.undo() }
